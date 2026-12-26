@@ -1,0 +1,68 @@
+{#
+    Die Reihe, zu der ein Film gehoert.
+
+    Ausgelagert, weil sie an zwei Stellen steht: auf der Detailseite eines
+    Eintrags und in der Vorschau auf einen kommenden Film. Zweimal dasselbe
+    Markup zu pflegen heisst, dass es frueher oder spaeter auseinanderlaeuft —
+    dieselbe Lehre wie bei der Besetzung.
+
+    Wer «Dorn» entdeckt, will selten genau einen der drei Teile. Deshalb ein
+    Haken je fehlendem Teil und zwei Wege darunter: die Auswahl, oder gleich
+    alles, was fehlt. Ein Teil, der schon im Bestand steht oder gesucht wird,
+    hat keinen Haken — es gibt nichts auszuwaehlen.
+
+    Erwartet: reihe (name, teile) und is_manager.
+#}
+{% if reihe %}
+    {% set fehlende = reihe.teile|filter(t => t.zustand == 'fehlt') %}
+
+    <div class="reihenzeile">
+        <div class="eyebrow">{{ reihe.name }}</div>
+
+        <div class="reihenzeile__band">
+            {% for teil in reihe.teile %}
+                <div class="reihenteil reihenteil--{{ teil.zustand }}">
+                    <a class="reihenteil__bild"
+                       href="{{ teil.item_id
+                           ? url('/eintrag/' ~ teil.item_id)
+                           : url('/vorschau/' ~ teil.tmdb_id) }}">
+                        {% if teil.bild %}<img src="{{ teil.bild }}" alt="" loading="lazy">{% endif %}
+                    </a>
+
+                    <div class="reihenteil__titel">{{ teil.title }}</div>
+                    <div class="reihenteil__jahr">{{ teil.year ?: 'ohne Termin' }}</div>
+
+                    {% if teil.zustand == 'vorhanden' %}
+                        <span class="chip chip--ok">im Bestand</span>
+                    {% elseif teil.zustand == 'laedt' %}
+                        <span class="chip chip--brass">lädt</span>
+                    {% elseif teil.zustand == 'vorgemerkt' %}
+                        <span class="chip">wird gesucht</span>
+                    {% elseif is_manager %}
+                        {# Dieselbe Form wie «im Bestand» und «wird gesucht»:
+                           die Zeile unter dem Titel spricht damit in jedem
+                           Zustand dieselbe Sprache, nur mit anderem Inhalt. #}
+                        <button type="button" class="chip chip--wahl reihenwahl"
+                                aria-pressed="false"
+                                data-tmdb="{{ teil.tmdb_id }}"
+                                data-titel="{{ teil.title }}"
+                                onclick="reihenwahlUmschalten(this)">+ aufnehmen</button>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if is_manager and fehlende is not empty %}
+            <div class="tafel__zeile" style="margin-top:.2rem">
+                <button class="btn btn--small" id="reihe-auswahl" disabled
+                        onclick="reiheAufnehmen(this, false)">Auswahl aufnehmen</button>
+                <button class="btn btn--small" onclick="reiheAufnehmen(this, true)">
+                    Alle {{ fehlende|length }} fehlenden aufnehmen</button>
+                <span class="feld__hinweis" id="reihe-stand"></span>
+            </div>
+        {% endif %}
+    </div>
+
+    <script src="{{ url('/assets/js/reihe.js') }}?v={{ app_version }}"
+            data-url-reihe-aufnehmen="{{ url('/reihe/aufnehmen') }}"></script>
+{% endif %}

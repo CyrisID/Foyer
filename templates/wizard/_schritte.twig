@@ -1,0 +1,17 @@
+{# Schrittbalken des Assistenten. #}
+{% set folge = {
+    'start':   'Überblick',
+    'indexer': 'Indexer',
+    'client':  'Download',
+    'fertig':  'Erste Suche'
+} %}
+{% set erreicht = true %}
+
+<div class="subnav subnav--schritte">
+    {% for schluessel, name in folge %}
+        {% set adresse = schluessel == 'start' ? '/assistent' : '/assistent/' ~ schluessel %}
+        <a href="{{ url(adresse) }}" aria-current="{{ schritt == schluessel ? 'true' : 'false' }}">
+            <span class="subnav__zahl">{{ loop.index }}</span>{{ name }}
+        </a>
+    {% endfor %}
+</div>

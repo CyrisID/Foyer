@@ -1,0 +1,43 @@
+{% extends 'tv/base.twig' %}
+{% import 'tv/_kachel.twig' as k %}
+{% block title %}Bibliothek – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="tv-reiter">
+    {% for f in [
+        {'w': '',            't': 'Alle'},
+        {'w': 'type=movie',  't': 'Filme'},
+        {'w': 'type=series', 't': 'Serien'},
+        {'w': 'type=offen',  't': 'Fehlt noch'}
+    ] %}
+        <a class="{{ (type ? 'type=' ~ type : '') == f.w ? 'an' }}"
+           href="{{ url('/bestand') }}{{ f.w ? '?' ~ f.w }}"
+           {{ (type ? 'type=' ~ type : '') == f.w ? 'data-tv-start' }}>{{ f.t }}</a>
+    {% endfor %}
+</div>
+
+{% if items is empty %}
+    <div class="tv-leer">
+        <strong>Nichts gefunden.</strong>
+        Oben eine andere Auswahl treffen.
+    </div>
+{% else %}
+    <div class="tv-raster">
+        {% for r in items %}
+            {{ k.kachel(r.images|poster('w342'), r.title, r.year, url('/eintrag/' ~ r.id)) }}
+        {% endfor %}
+    </div>
+
+    {% if pager.seiten > 1 %}
+        <div class="tv-detail__knoepfe" style="align-items:center">
+            {% if pager.seite > 1 %}
+                <a class="tv-knopf" href="?seite={{ pager.seite - 1 }}{{ type ? '&type=' ~ type }}">Zurück</a>
+            {% endif %}
+            <span style="color:#8c97a8">Seite {{ pager.seite }} von {{ pager.seiten }}</span>
+            {% if pager.seite < pager.seiten %}
+                <a class="tv-knopf" href="?seite={{ pager.seite + 1 }}{{ type ? '&type=' ~ type }}">Weiter</a>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endif %}
+{% endblock %}

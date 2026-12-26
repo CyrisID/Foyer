@@ -1,0 +1,52 @@
+{# Symbolvorrat. Als Sprite eingebettet, damit keine Schrift und kein Bild
+   nachgeladen werden muss. #}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="6" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-gap" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4l2.5 2.5"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5l1.5-3h5"/><path d="M5.5 4h13l2.5 9v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/></symbol>
+    {# Aufwertung: dasselbe Bild wie «geladen», nur andersherum. #}
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 21V9"/><path d="m7.5 13.5 4.5-4.5 4.5 4.5"/><path d="M4 4h16"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16 4 12l6-4"/><path d="M4 12h11"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14L17.5 12H21"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.4"/></symbol>
+    <symbol id="i-links" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></symbol>
+    <symbol id="i-weiter" viewBox="0 0 24 24"><path d="M5 12h13"/><path d="M13 6.5 18.5 12 13 17.5"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-3.8 4-5.8 7.5-5.8s6.5 2 7.5 5.8"/></symbol>
+    <symbol id="i-schloss" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-auge" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-auge-zu" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></symbol>
+    <symbol id="i-achtung" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5"/><path d="M12 17.2v.3"/></symbol>
+    <symbol id="i-haken" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-gross" viewBox="0 0 24 24"><path d="M12 4.5 5 12h4v4.5h6V12h4z"/><path d="M9 19.5h6"/></symbol>
+    <symbol id="i-plex" viewBox="0 0 24 24"><path d="M5.5 2.5h6.2l6.8 9.5-6.8 9.5H5.5l6.8-9.5z"/></symbol>
+
+    {# Die Verläufe der beiden Bänder. Sie stehen hier, weil jede Seite dieses
+       Sprite einbindet: aktive Symbole, die Bänder im Kopf der Übersicht und
+       auf der Anmeldung greifen darauf zu. #}
+    <defs>
+        <linearGradient id="fy-ico" gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="3">
+            <stop offset="0" stop-color="#b04bff"/><stop offset=".5" stop-color="#01b0fd"/><stop offset="1" stop-color="#19f5fd"/>
+        </linearGradient>
+        <linearGradient id="fy-band-oben" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#1e5bff"/><stop offset=".45" stop-color="#01b0fd"/><stop offset="1" stop-color="#19f5fd"/>
+        </linearGradient>
+        <linearGradient id="fy-band-unten" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#4012f7"/><stop offset=".34" stop-color="#8d12f5"/><stop offset=".64" stop-color="#fb2f79"/><stop offset="1" stop-color="#fbb841"/>
+        </linearGradient>
+        <linearGradient id="fy-band-glanz" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="fy-band-licht" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="fy-band-rand-oben"><path d="M40 330C180 190 420 110 1080 70C1010 150 930 188 820 200C560 225 300 280 120 420C70 455 20 400 40 330Z"/></clipPath>
+        <clipPath id="fy-band-rand-unten"><path d="M0 470C150 340 400 270 980 250C915 325 835 360 720 372C480 392 250 440 90 560C40 595 -20 530 0 470Z"/></clipPath>
+    </defs>
+</svg>

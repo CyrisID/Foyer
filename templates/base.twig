@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+{# Die eingeklappte Navigation steht schon im Markup, nicht erst nach einem
+   Skript: sonst klappte sie bei jedem Seitenwechsel sichtbar zusammen. #}
+<html lang="de" data-theme="{{ prefs.theme|default('auto') }}" class="{{ prefs.leiste_eingeklappt|default(false) ? 'leiste-zu' }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="icon" href="{{ url('/favicon.ico') }}?v={{ app_version }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ url('/assets/icon-180.png') }}?v={{ app_version }}">
+    <link rel="preload" as="font" type="font/woff2" href="{{ url('/assets/fonts/archivo.woff2') }}" crossorigin>
+    <link rel="stylesheet" href="{{ url('/assets/app.css') }}?v={{ app_version }}">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    {% include '_helfer.twig' %}
+    <script src="{{ url('/assets/js/leiste.js') }}?v={{ app_version }}"
+            data-url-einstellungen-leiste="{{ url('/einstellungen/leiste') }}"></script>
+</head>
+{# Auf dem Telefon ohne eigene Fassung: Seitenleiste weg, Leiste unten hin.
+   Sonst laege die Navigation quer ueber dem Inhalt. #}
+<body class="{{ handy_rueckfall|default(false) ? 'handy-rueckfall' }}">
+{% include '_icons.twig' %}
+
+{% set seiten = {
+    'dashboard': 'Übersicht', 'library': 'Filme & Serien', 'calendar': 'Kalender', 'ueber': 'Über',
+    'wanted': 'In Bearbeitung', 'unterwunsch': 'Unter Wunschqualität',
+    'discover': 'Entdecken', 'requests': 'Anträge',
+    'queue': 'Warteschlange', 'history': 'Verlauf',
+    'settings': 'Einstellungen', 'system': 'System', 'wizard': 'Assistent'
+} %}
+{% set zu = prefs.leiste_eingeklappt|default(false) %}
+
+<div class="shell">
+    <nav class="rail" aria-label="Hauptnavigation">
+        <button class="rail__klappe" type="button" onclick="foyerLeiste()"
+                aria-expanded="{{ zu ? 'false' : 'true' }}"
+                aria-label="{{ zu ? 'Navigation ausklappen' : 'Navigation einklappen' }}">
+            <svg class="ico"><use href="#i-links"/></svg></button>
+
+        {# Der Schriftzug trägt den Namen selbst. Wer die Instanz umbenannt
+           hat, bekommt Bildmarke und eigenen Namen. Die Bildmarke liegt
+           deckungsgleich über dem F des Schriftzugs; eingeklappt bleibt nur
+           sie stehen.
+           loading="lazy" an jeder Variante: die zum anderen Farbschema ist
+           ausgeblendet und wird so gar nicht erst geladen, das waren beim
+           ersten Besuch bis zu 230 Kilobyte umsonst. #}
+        {% if app_name == 'Foyer' %}
+            <a class="rail__brand" href="{{ url('/') }}" aria-label="Foyer Media Server, zur Übersicht">
+                <span class="rail__f" aria-hidden="true"><span>
+                    <img class="logo--dark" src="{{ url('/assets/f-mark.webp') }}" loading="lazy" alt="">
+                    <img class="logo--light" src="{{ url('/assets/f-mark-light.png') }}" loading="lazy" alt="">
+                    <img class="rail__glanz logo--dark" src="{{ url('/assets/f-mark.webp') }}" loading="lazy" alt="">
+                    <img class="rail__glanz logo--light" src="{{ url('/assets/f-mark-light.png') }}" loading="lazy" alt="">
+                </span></span>
+                <img class="rail__wort logo--dark" src="{{ url('/assets/logo-klein.webp') }}" loading="lazy" alt="">
+                <img class="rail__wort logo--light" src="{{ url('/assets/logo-light.png') }}" loading="lazy" alt="">
+            </a>
+        {% else %}
+            <a class="rail__brand rail__brand--eigen" href="{{ url('/') }}">
+                <img class="brand__mark" src="{{ url('/assets/mark.png') }}" alt="" width="26" height="26">
+                <span>{{ app_name }}</span>
+            </a>
+        {% endif %}
+
+        <div class="rail__nav">
+            <div class="rail__group"><span>Bibliothek</span></div>
+            <a class="rail__link" href="{{ url('/') }}" {{ nav == 'dashboard' ? 'aria-current="page"' : '' }}>
+                <svg class="ico"><use href="#i-home"/></svg><span class="rail__text">Übersicht</span></a>
+            <a class="rail__link" href="{{ url('/bestand') }}" {{ nav == 'library' ? 'aria-current="page"' : '' }}>
+                <svg class="ico"><use href="#i-grid"/></svg><span class="rail__text">Filme &amp; Serien</span></a>
+            <a class="rail__link" href="{{ url('/kalender') }}" {{ nav == 'calendar' ? 'aria-current="page"' : '' }}>
+                <svg class="ico"><use href="#i-calendar"/></svg><span class="rail__text">Kalender</span></a>
+            {% if is_manager %}
+                <a class="rail__link" href="{{ url('/fehlt') }}" {{ nav == 'wanted' ? 'aria-current="page"' : '' }}>
+                    <svg class="ico"><use href="#i-gap"/></svg><span class="rail__text">In Bearbeitung</span></a>
+                {# Eigener Zustand, eigener Eintrag: versorgt, aber noch nicht in
+                   der Wunschqualität. Ohne ihn ist das Rückfallprofil unsichtbar. #}
+                <a class="rail__link" href="{{ url('/unter-wunsch') }}" {{ nav == 'unterwunsch' ? 'aria-current="page"' : '' }}>
+                    <svg class="ico"><use href="#i-arrow-up"/></svg><span class="rail__text">Unter Wunschqualität</span></a>
+            {% endif %}
+
+            <div class="rail__group"><span>Zulauf</span></div>
+            <a class="rail__link" href="{{ url('/entdecken') }}" {{ nav == 'discover' ? 'aria-current="page"' : '' }}>
+                <svg class="ico"><use href="#i-compass"/></svg><span class="rail__text">Entdecken</span></a>
+            <a class="rail__link" href="{{ url('/antraege') }}" {{ nav == 'requests' ? 'aria-current="page"' : '' }}>
+                <svg class="ico"><use href="#i-inbox"/></svg><span class="rail__text">Anträge</span>
+                {% if pending_requests is defined and pending_requests > 0 %}
+                    <span class="rail__count rail__count--alert">{{ pending_requests }}</span>
+                {% endif %}
+            </a>
+            {# Warteschlange und Verlauf stehen auf «In Bearbeitung»: drei
+               Menüpunkte für eine Geschichte hiessen, zwischen ihnen hin und her zu
+               springen, um sie zu verstehen. Die Seiten selbst bleiben erreichbar —
+               über den Weg «alles ansehen» und für Lesezeichen. #}
+
+            <div class="rail__group"><span>{{ is_admin ? 'Verwaltung' : 'Konto' }}</span></div>
+            <a class="rail__link" href="{{ url('/einstellungen/darstellung') }}" {{ nav == 'settings' ? 'aria-current="page"' : '' }}>
+                <svg class="ico"><use href="#i-tune"/></svg><span class="rail__text">Einstellungen</span></a>
+            {% if is_admin %}
+                <a class="rail__link" href="{{ url('/system') }}" {{ nav == 'system' ? 'aria-current="page"' : '' }}>
+                    <svg class="ico"><use href="#i-pulse"/></svg><span class="rail__text">System</span></a>
+            {% endif %}
+
+            {# Sichtbar fuer alle, nicht nur fuer Verwalter: die Nachweise gelten
+               jedem, der die Daten zu sehen bekommt. #}
+            <a class="rail__link" href="{{ url('/ueber') }}" {{ nav == 'ueber' ? 'aria-current="page"' : '' }}>
+                <svg class="ico"><use href="#i-info"/></svg><span class="rail__text">Über</span></a>
+        </div>
+
+        <div class="rail__foot">
+            {# Ein Formular, kein Verweis: einen Verweis kann jede fremde Seite
+               aufrufen lassen und einen damit abmelden. #}
+            <form method="post" action="{{ url('/logout') }}">
+                <input type="hidden" name="_token" value="{{ csrf_token }}">
+                <button class="rail__link" type="submit">
+                    <svg class="ico"><use href="#i-out"/></svg><span class="rail__text">Abmelden</span></button>
+            </form>
+            <a class="rail__ueber" href="{{ url('/ueber') }}"
+               title="Version, Nachweise und benutzte Quellen">{{ app_name }} {{ app_version }}</a>
+        </div>
+    </nav>
+    <div class="rail__tip" id="rail-tip" role="tooltip" hidden></div>
+
+    <div class="canvas">
+        <header class="topbar">
+            <div class="topbar__where">{{ app_name }} <span class="dim">/</span> <strong>{{ seiten[nav]|default('Seite') }}</strong></div>
+
+            <form class="search" method="get" action="{{ url('/bestand') }}" role="search">
+                <svg class="ico"><use href="#i-search"/></svg>
+                <input type="search" name="q" placeholder="Filme und Serien durchsuchen" aria-label="Filme und Serien durchsuchen">
+            </form>
+
+            <span class="pulse" id="aktiv" role="status" hidden>
+                <span class="pegel" aria-hidden="true"><i></i><i></i><i></i></span><span class="pulse__zahl"></span>
+            </span>
+
+            <div class="who">
+                <span class="who__mark">{{ (user.display_name|default(user.username))|slice(0, 2)|upper }}</span>
+                <span>
+                    <span class="who__name">{{ user.display_name|default(user.username) }}</span><br>
+                    <span class="who__role">{{ {'admin': 'Administrator', 'manager': 'Verwalter', 'requester': 'Antragsteller'}[user.role]|default(user.role) }}</span>
+                </span>
+            </div>
+        </header>
+
+        <main class="main">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% if handy_rueckfall|default(false) %}
+    <nav class="tabbar">
+        <a href="{{ url('/') }}"><svg class="ico"><use href="#i-home"/></svg>Start</a>
+        <a href="{{ url('/bestand') }}"><svg class="ico"><use href="#i-grid"/></svg>Bibliothek</a>
+        <a href="{{ url('/kalender') }}"><svg class="ico"><use href="#i-calendar"/></svg>Kalender</a>
+        {% if is_manager %}
+            <a href="{{ url('/fehlt') }}"><svg class="ico"><use href="#i-gap"/></svg>Bearbeitung</a>
+        {% else %}
+            <a href="{{ url('/antraege') }}"><svg class="ico"><use href="#i-inbox"/></svg>Anträge</a>
+        {% endif %}
+        <a href="{{ url('/mehr') }}" aria-current="page"><svg class="ico"><use href="#i-tune"/></svg>Mehr</a>
+    </nav>
+{% endif %}
+<script src="{{ url('/assets/js/aktivitaet.js') }}?v={{ app_version }}"
+        data-url-api-activity="{{ url('/api/activity') }}"></script>
+</body>
+</html>

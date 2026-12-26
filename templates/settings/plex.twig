@@ -1,0 +1,129 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Plex – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: 'Foyer legt die Dateien ab, Plex spielt sie'} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+{% if meldung %}<div class="note note--ok">{{ meldung }}</div>{% endif %}
+{% if fehler %}<div class="note note--err">{{ fehler }}</div>{% endif %}
+
+<form method="post" action="{{ url('/einstellungen/plex') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    {{ f.schalter('enabled', 'Plex anbinden', plex.aktiv,
+                  'ohne diesen Schalter bleibt alles Weitere wirkungslos') }}
+
+    <div class="eyebrow">Server im eigenen Netz</div>
+    <div class="felder">
+        {{ f.feld('host', 'Adresse', plex.host, '', 'text', '192.168.1.10') }}
+        {{ f.feld('port', 'Port', plex.port, '', 'number') }}
+        {{ f.feld('url_base', 'Unterverzeichnis', plex.urlBase, 'nur falls nötig') }}
+    </div>
+    {{ f.schalter('ssl', 'Über HTTPS ansprechen', plex.ssl) }}
+
+    <div class="tafel__zeile">
+        <button class="btn btn--small" type="button" onclick="pruefePlex(this)">Verbindung prüfen</button>
+        <span class="pruefung"></span>
+    </div>
+
+    <div class="eyebrow">Pfadübersetzung</div>
+    <p class="dim" style="font-size:.82rem;margin:0 0 .8rem">
+        Nur nötig, wenn Plex dieselbe Bibliothek unter einem anderen Pfad sieht,
+        etwa weil es in einem Container oder auf einem anderen Rechner läuft.
+    </p>
+    <div class="felder">
+        {{ f.feld('map_from', 'Foyer sieht', plex.mapFrom, '', 'text', 'D:\\Medien') }}
+        {{ f.feld('map_to', 'Plex sieht', plex.mapTo, '', 'text', '/data/medien') }}
+    </div>
+
+    <div class="eyebrow">Was Foyer mit Plex tun darf</div>
+    {{ f.schalter('update_library', 'Bibliothek nach dem Import auffrischen', plex.bibliothekAktualisieren,
+                  'ohne diesen Anstoß bemerkt Plex neue Dateien erst beim nächsten eigenen Durchlauf') }}
+    {{ f.schalter('login_enabled', 'Anmeldung mit dem Plex-Konto erlauben', plex.anmeldung,
+                  'nur für Konten, denen du deinen Server freigegeben hast') }}
+    {{ f.schalter('watchlist', 'Merklisten als Anträge übernehmen', plex.watchlist,
+                  'was jemand bei Plex vormerkt, wird hier zum Antrag') }}
+
+    <div class="feld" style="max-width:28rem">
+        <label for="f-watchlist_staffeln">Serien aus der Merkliste</label>
+        <select class="field" id="f-watchlist_staffeln" name="watchlist_staffeln">
+            {% for wert, text in {'erste': 'nur die erste Staffel', 'neueste': 'die neueste Staffel', 'alle': 'alle Staffeln'} %}
+                <option value="{{ wert }}" {{ watchlist_staffeln == wert ? 'selected' }}>{{ text }}</option>
+            {% endfor %}
+        </select>
+        <span class="feld__hinweis">Vormerken bei Plex ist ein Klick und kennt keine Staffelauswahl.
+            Weitere Staffeln lassen sich am Eintrag unter «Staffeln ändern» dazunehmen.</span>
+    </div>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+
+<div class="eyebrow">Dein Plex-Konto</div>
+<div class="tafel">
+    {% if plex.token %}
+        <p style="margin:0 0 1rem">
+            Verbunden.
+            {% if plex.machineId %}
+                <span class="dim">Serverkennung <code class="release">{{ plex.machineId|slice(0, 12) }}…</code></span>
+            {% else %}
+                <span class="dim">Die Serverkennung fehlt noch, prüfe einmal die Verbindung.</span>
+            {% endif %}
+        </p>
+    {% else %}
+        <p style="margin:0 0 1rem">
+            Noch nicht verbunden. Ohne dein Konto kann Foyer weder nachsehen,
+            wem du den Server freigegeben hast, noch Merklisten lesen.
+        </p>
+    {% endif %}
+
+    <a class="btn {{ plex.token ? '' : 'btn--primary' }}" href="{{ url('/einstellungen/plex/verbinden') }}">
+        {{ plex.token ? 'Neu verbinden' : 'Mit Plex verbinden' }}
+    </a>
+    {% if plex.token %}
+        <button class="btn" type="button" onclick="uebernehmen(this)">Nutzer aus Plex übernehmen</button>
+        <span class="pruefung"></span>
+    {% endif %}
+</div>
+
+{% if bibliotheken is not empty %}
+    <div class="eyebrow">Bibliotheken auf dem Server</div>
+    <table class="list list--eng">
+        <thead><tr><th>Bibliothek</th><th>Art</th><th>Ordner</th></tr></thead>
+        <tbody>
+        {% for bibliothek in bibliotheken %}
+            <tr>
+                <td>{{ bibliothek.titel }}</td>
+                <td class="dim">{{ {'movie': 'Filme', 'show': 'Serien'}[bibliothek.art]|default(bibliothek.art) }}</td>
+                <td class="release">{{ bibliothek.ordner|join(', ') }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="dim" style="font-size:.82rem">
+        Foyer ordnet einen importierten Ordner der Bibliothek mit der längsten
+        übereinstimmenden Anfangsstrecke zu und stößt nur diese an.
+    </p>
+{% endif %}
+
+{% if verknuepft is not empty %}
+    <div class="eyebrow">Verknüpfte Konten</div>
+    <table class="list list--eng">
+        <thead><tr><th>Konto in Foyer</th><th>Plex</th><th>Rolle</th></tr></thead>
+        <tbody>
+        {% for konto in verknuepft %}
+            <tr>
+                <td>{{ konto.display_name|default(konto.username) }} <span class="dim">{{ konto.username }}</span></td>
+                <td class="dim">{{ konto.plex_username }}</td>
+                <td><span class="chip">{{ {'admin': 'Administrator', 'manager': 'Verwalter', 'requester': 'Antragsteller'}[konto.role] }}</span></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+
+<script src="{{ url('/assets/js/einstellungen-plex.js') }}?v={{ app_version }}"
+        data-url-einstellungen-plex-test="{{ url('/einstellungen/plex/test') }}"
+        data-url-einstellungen-plex-nutzer="{{ url('/einstellungen/plex/nutzer') }}"></script>
+{% endblock %}

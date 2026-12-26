@@ -1,0 +1,85 @@
+{% extends 'base.twig' %}
+{% block title %}{{ item.title }} zuordnen – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Zuordnen</h1>
+    <span class="head__count">Quelle: {{ quelle }}</span>
+</div>
+
+<div class="tafel">
+    <p style="margin-top:0">
+        <strong>{{ item.title }}</strong>{% if item.year %} ({{ item.year }}){% endif %}
+        <span class="dim">liegt unter <code class="release">{{ item.path }}</code></span>
+    </p>
+
+    {% if item.metadata_id %}
+        <div class="note note--ok">
+            Bereits zugeordnet: {{ item.metadata_source|upper }} {{ item.metadata_id }}.
+            Eine andere Auswahl ersetzt sie.
+        </div>
+    {% else %}
+        <p class="dim" style="font-size:.88rem">
+            Die selbsttätige Zuordnung verlangt eine genaue Übereinstimmung des Titels. Weicht die
+            Schreibweise ab, bleibt der Eintrag liegen — such ihn hier und wähl den richtigen aus.
+        </p>
+    {% endif %}
+
+    <form method="get" class="felder" style="margin-top:1rem">
+        <div class="feld" style="flex:1">
+            <label for="q">Suchen nach</label>
+            <input class="field" id="q" name="q" value="{{ suche }}" autofocus>
+        </div>
+        <div class="feld" style="align-self:end">
+            <button class="btn btn--primary" type="submit">Suchen</button>
+        </div>
+    </form>
+</div>
+
+{% if fehler %}
+    <div class="note note--err">{{ fehler }}</div>
+{% elseif treffer is empty %}
+    <div class="note">
+        Nichts gefunden. Versuch einen kürzeren Suchbegriff, den Originaltitel oder eine
+        andere Schreibweise.
+    </div>
+{% else %}
+    <div class="eyebrow">{{ treffer|length }} {{ treffer|length == 1 ? 'Vorschlag' : 'Vorschläge' }}</div>
+
+    <div class="grid grid--poster">
+        {% for t in treffer %}
+            {% set bild = {'poster': t.poster}|poster('w342') %}
+            <div class="card {{ t.gewaehlt ? 'card--gewaehlt' }}">
+                <div class="card__art">
+                    <div class="card__empty">{{ t.titel }}</div>
+                    {% if bild %}<img src="{{ bild }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+                </div>
+                <div class="card__body">
+                    <div class="card__title">{{ t.titel }}</div>
+                    <div class="card__meta">{{ t.jahr ?: 'ohne Jahr' }}</div>
+                    {% if t.beschreibung %}
+                        <p class="card__text">{{ t.beschreibung|slice(0, 150) }}{{ t.beschreibung|length > 150 ? '…' }}</p>
+                    {% endif %}
+                    <button class="btn btn--small {{ t.gewaehlt ? '' : 'btn--primary' }}" type="button"
+                            onclick="waehlen(this, {{ t.id|json_encode }}, {{ t.quelle|json_encode }})">
+                        {{ t.gewaehlt ? 'ausgewählt' : 'Diesen nehmen' }}
+                    </button>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<div class="tafel__fuss" style="margin-top:1.5rem">
+    <a class="btn" href="{{ url('/eintrag/' ~ item.id) }}">Zurück zum Eintrag</a>
+    {% if item.metadata_id %}
+        <button class="btn" type="button" onclick="loesen(this)">Zuordnung aufheben</button>
+    {% endif %}
+    <span class="pruefung"></span>
+</div>
+
+<script src="{{ url('/assets/js/zuordnen.js') }}?v={{ app_version }}"
+        data-url-eintrag-zuordnen="{{ url('/eintrag/' ~ item.id ~ '/zuordnen') }}"
+        data-url-eintrag="{{ url('/eintrag/' ~ item.id) }}"
+        data-url-eintrag-zuordnung-loesen="{{ url('/eintrag/' ~ item.id ~ '/zuordnung-loesen') }}"></script>
+{% endblock %}

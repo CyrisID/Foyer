@@ -1,0 +1,83 @@
+{% extends 'tv/base.twig' %}
+{% import 'tv/_kachel.twig' as k %}
+{% block title %}{{ app_name }}{% endblock %}
+
+{% block inhalt %}
+{% if held %}
+    {% set heldbild = held.images|poster('w1280', 'backdrop') ?: held.images|poster('w780') %}
+    <div class="tv-held">
+        {% if heldbild %}<img src="{{ heldbild }}" alt="">{% endif %}
+        <div class="tv-held__text">
+            <h1 class="tv-held__titel">{{ held.title }}</h1>
+            <div class="tv-chips">
+                {% if held.year %}<span class="tv-chip">{{ held.year }}</span>{% endif %}
+                <span class="tv-chip">{{ held.media_type == 'series' ? 'Serie' : 'Film' }}</span>
+                {% if held.qualitaet %}<span class="tv-chip">{{ held.qualitaet }}</span>{% endif %}
+            </div>
+            <div class="tv-held__knoepfe">
+                <a class="tv-knopf tv-knopf--haupt" href="{{ url('/eintrag/' ~ held.id) }}" data-tv-start>Details</a>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+{% if laufend is not empty %}
+    <section class="tv-reihe">
+        <h2 class="tv-reihe__kopf">Läuft gerade</h2>
+        <div class="tv-band">
+            {% for q in laufend %}
+                {{ k.kachel(q.images|poster('w342'), q.title, 'lädt',
+                            q.item_id ? url('/eintrag/' ~ q.item_id) : (is_manager ? url('/warteschlange') : null),
+                            'laedt') }}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+{% if zuletzt is not empty %}
+    <section class="tv-reihe">
+        <h2 class="tv-reihe__kopf">Zuletzt hinzugekommen</h2>
+        <div class="tv-band">
+            {% for f in zuletzt %}
+                {{ k.kachel(f.images|poster('w342'), f.title, f.year,
+                            url('/eintrag/' ~ f.item_id|default(f.id))) }}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+{% if inbearbeitung is not empty %}
+    <section class="tv-reihe">
+        <h2 class="tv-reihe__kopf">In Bearbeitung</h2>
+        <div class="tv-band">
+            {% for f in inbearbeitung %}
+                {{ k.kachel(f.images|poster('w342'), f.item_title, f.was,
+                            url('/eintrag/' ~ f.item_id), 'fehlt') }}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+{# Seit 0.8.44 das Vorgemerkte wie am Telefon und am Schreibtisch, vorher die
+   Filmtermine aus dem Kalender. #}
+{% if vorgemerkt is not empty %}
+    <section class="tv-reihe">
+        <h2 class="tv-reihe__kopf">Demnächst</h2>
+        <div class="tv-band">
+            {% for v in vorgemerkt %}
+                {% set termin = v.air_date|date('Y') == 'now'|date('Y') ? v.air_date|date('d.m.') : v.air_date|date('d.m.Y') %}
+                {{ k.kachel(v.images|poster('w342'), v.item_title, 'ab ' ~ termin, url('/eintrag/' ~ v.item_id),
+                            v.season is not null ? 'serie' : null,
+                            v.season is not null ? 'S%02dE%02d'|format(v.season, v.episode) : null) }}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+{% if not held and laufend is empty and zuletzt is empty and inbearbeitung is empty and vorgemerkt is empty %}
+    <div class="tv-leer">
+        <strong>Noch nichts da.</strong>
+        Unter «Suchen» lässt sich etwas wünschen.
+    </div>
+{% endif %}
+{% endblock %}

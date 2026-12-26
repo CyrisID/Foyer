@@ -1,0 +1,37 @@
+{% extends 'handy/base.twig' %}
+{% import 'handy/_kachel.twig' as k %}
+{% set seitentitel = 'Kalender' %}
+{% block title %}Kalender – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.2rem">
+    <div class="streifen">
+        <button class="an" data-filter="alle">Alles</button>
+        <button data-filter="kino">Kinostarts</button>
+        <button data-filter="heim">Heimkino</button>
+        <button data-filter="serie">Serien</button>
+    </div>
+
+    {% if eintraege is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Nichts in Sicht.</strong>
+            Sendetermine kommen mit den Metadaten, Film- und Serienstarts über die Aufgabe
+            <span class="release">UpcomingReleases</span>.
+        </div>
+    {% else %}
+        <div id="kal"></div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block skript %}
+{% if eintraege is not empty %}
+<script id="kal-daten" type="application/json">{{ eintraege|json_encode(15)|raw }}</script>
+<script src="{{ url('/assets/js/handy-kalender.js') }}?v={{ app_version }}"
+        data-today="{{ today|json_encode(15) }}"
+        data-url-eintrag="{{ url('/eintrag/') }}"
+        data-url-vorschau="{{ url('/vorschau/') }}"
+        data-url-entdecken="{{ url('/entdecken') }}"
+        data-url-kalender-vormerken="{{ url('/kalender/vormerken') }}"></script>
+{% endif %}
+{% endblock %}

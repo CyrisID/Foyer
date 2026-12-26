@@ -1,0 +1,96 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Indexer – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: 'Foyer spricht Newznab, das Protokoll der üblichen Usenet-Indexer'} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+
+{% if indexer is empty %}
+    <div class="empty"><strong>Noch kein Indexer.</strong>Ohne ihn findet Foyer keine Releases.</div>
+{% endif %}
+
+{% for eintrag in indexer %}
+    <form method="post" action="{{ url('/einstellungen/indexer') }}" class="tafel">
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+        <input type="hidden" name="id" value="{{ eintrag.id }}">
+
+        <div class="tafel__kopf">
+            <strong>{{ eintrag.name }}</strong>
+            {% if eintrag.disabled_till %}
+                <span class="chip chip--warn" title="Nach einer Absage des Anbieters. «Zähler zurücksetzen» hebt sie auf.">stillgelegt bis {{ eintrag.disabled_till|datum('d.m. H:i') }}</span>
+            {% elseif eintrag.last_rss_sync %}
+                <span class="chip chip--ok">zuletzt {{ eintrag.last_rss_sync|datum('d.m. H:i') }}</span>
+            {% endif %}
+        </div>
+
+        <div class="felder">
+            {{ f.feld('name', 'Name', eintrag.name, zusatz = eintrag.id) }}
+            {{ f.feld('url', 'Adresse', eintrag.settings.url|default(''), '', 'text', 'https://indexer.example', zusatz = eintrag.id) }}
+            {{ f.feld('api_key', 'API-Schlüssel', '', 'leer lassen heißt unverändert', 'password', '••••••••', zusatz = eintrag.id) }}
+            {{ f.feld('priority', 'Vorrang', eintrag.priority, '1 ist am höchsten, 50 am niedrigsten', 'number', zusatz = eintrag.id) }}
+            {# Zwei Grenzen, weil die Anbieter zwei ziehen: Abfragen und
+               Zugriffe zählen getrennt. Gezählt wird rollierend über 24
+               Stunden, so wie dort auch. #}
+            {{ f.feld('api_limit', 'Abfragen je 24 h', eintrag.api_limit,
+                'zuletzt ' ~ eintrag.abfragen ~ ' — leer heisst: ohne eigene Grenze', 'number', zusatz = eintrag.id) }}
+            {{ f.feld('grab_limit', 'Zugriffe je 24 h', eintrag.grab_limit,
+                'zuletzt ' ~ eintrag.zugriffe ~ ' — das Holen der NZB-Datei', 'number', zusatz = eintrag.id) }}
+            {{ f.feld('rss_interval_minutes', 'RSS höchstens alle … Minuten', eintrag.rss_interval_minutes,
+                'leer heisst: bei jedem Lauf, also alle 15 Minuten', 'number', zusatz = eintrag.id) }}
+            {# Die dritte Grenze: nicht wie viel, sondern wie schnell. Ein
+               Suchlauf über vierzig Einheiten schickt sonst vierzig Abfragen
+               ohne Pause hinaus, und das Tempolimit fällt eher als das
+               Tagesbudget. #}
+            {{ f.feld('requests_per_second', 'Anfragen je Sekunde', eintrag.settings.requests_per_second|default(''),
+                'leer heisst: ohne Bremse. Manche Indexer erlauben 5', 'number', zusatz = eintrag.id) }}
+        </div>
+
+        {{ f.schalter('enable_rss', 'Für den RSS-Abruf nutzen', eintrag.enable_rss) }}
+        {{ f.schalter('enable_auto_search', 'Für die gezielte Suche nutzen', eintrag.enable_auto_search) }}
+
+        <div class="tafel__fuss">
+            <button class="btn btn--primary" type="submit">Speichern</button>
+            <button class="btn" type="button" onclick="pruefeIndexer(this)">Verbindung prüfen</button>
+            <button class="btn" type="button"
+                    onclick="entfernen(this, '{{ url('/einstellungen/indexer/' ~ eintrag.id) }}', 'Indexer ' + {{ eintrag.name|json_encode }} + ' entfernen?')">Entfernen</button>
+            {# Der Zähler bildet nach, was der Anbieter zählt, und kann
+               danebenliegen — dann darf er nicht 24 Stunden lang blockieren.
+               Die Wahrheit steht im Konto beim Anbieter.
+
+               Die Stilllegung wird mit aufgehoben. Sie ist etwas anderes als
+               der Zähler, sieht von außen aber genauso aus: der Indexer wird
+               nicht benutzt. Ein Knopf, der nur die Hälfte davon wegräumt,
+               scheint nicht zu funktionieren. #}
+            <button class="btn btn--small" type="button"
+                    onclick="entfernen(this, '{{ url('/einstellungen/indexer/' ~ eintrag.id ~ '/zaehler') }}', 'Zähler für ' + {{ eintrag.name|json_encode }} + ' zurücksetzen und eine etwaige Stilllegung aufheben?')">Zähler zurücksetzen</button>
+            <span class="pruefung"></span>
+        </div>
+    </form>
+{% endfor %}
+
+<div class="eyebrow">Neuer Indexer</div>
+
+<form method="post" action="{{ url('/einstellungen/indexer') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    <div class="felder">
+        {{ f.bekannte(bekannte, 'uebernehmen(this)') }}
+        {{ f.feld('name', 'Name', '', zusatz = 'neu') }}
+        {{ f.feld('url', 'Adresse', '', '', 'text', 'https://indexer.example', zusatz = 'neu') }}
+        {{ f.feld('api_key', 'API-Schlüssel', '', 'steht im Profil deines Kontos beim Indexer', 'password', zusatz = 'neu') }}
+        {{ f.feld('priority', 'Vorrang', '25', '', 'number', zusatz = 'neu') }}
+    </div>
+    <p class="dim" id="indexer-hinweis" style="font-size:.84rem;margin:.2rem 0 0"></p>
+    {{ f.schalter('enable_rss', 'Für den RSS-Abruf nutzen', true) }}
+    {{ f.schalter('enable_auto_search', 'Für die gezielte Suche nutzen', true) }}
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="submit">Hinzufügen</button>
+        <button class="btn" type="button" onclick="pruefeIndexer(this)">Verbindung prüfen</button>
+        <span class="pruefung"></span>
+    </div>
+</form>
+
+<script src="{{ url('/assets/js/einstellungen-indexer.js') }}?v={{ app_version }}"
+        data-url-einstellungen-indexer-test="{{ url('/einstellungen/indexer-test') }}"></script>
+{% endblock %}

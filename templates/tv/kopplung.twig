@@ -1,0 +1,33 @@
+{#
+    Die Anmeldung am Fernseher: ein Code statt eines Kennworts.
+
+    Bestätigt wird er von einem angemeldeten Benutzer unter Einstellungen →
+    Fernseher. Die Seite fragt alle zwei Sekunden nach; ist er bestätigt,
+    geht es zur Übersicht, ist er abgelaufen, gibt es einen neuen. Zurück
+    führt in die App auf dem Fernseher.
+#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=1920">
+    <title>Fernseher koppeln – {{ app_name }}</title>
+    <link rel="stylesheet" href="{{ url('/assets/tv.css') }}?v={{ app_version }}">
+</head>
+<body class="tv">
+<div class="tv-kopplung">
+    <img class="tv-kopplung__logo" src="{{ url('/assets/logo-klein.webp') }}" alt="{{ app_name }}">
+    <div class="tv-kopplung__schritte">
+        Öffne Foyer am Handy oder Rechner unter
+        <span class="tv-kopplung__adresse">{{ adresse }}</span><br>
+        oder dort unter <strong>Einstellungen → Fernseher</strong>, und gib diesen Code ein:
+    </div>
+    <div class="tv-kopplung__code" id="code">{{ code }}</div>
+    <div class="tv-kopplung__schritte">Danach meldet sich der Fernseher von selbst an.</div>
+    <div class="tv-kopplung__fuss" id="fuss">Der Code gilt {{ (gueltig / 60)|round }} Minuten.</div>
+</div>
+<script src="{{ url('/assets/js/tv-kopplung.js') }}?v={{ app_version }}"
+        data-url-login-tv-stand="{{ url('/login/tv/stand') }}"
+        data-url-start="{{ url('/') }}"></script>
+</body>
+</html>

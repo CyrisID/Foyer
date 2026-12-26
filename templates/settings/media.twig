@@ -1,0 +1,139 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Medien – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: ''} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+{% if fehler %}<div class="note note--err">{{ fehler }}</div>{% endif %}
+
+<div class="eyebrow">Wurzelordner</div>
+
+{% if ordner is empty %}
+    <div class="empty"><strong>Noch kein Wurzelordner.</strong>Ohne ihn findet der Scan nichts und der Import weiß nicht wohin.</div>
+{% else %}
+<table class="list list--eng">
+    <thead><tr><th>Pfad</th><th>Für</th><th class="list__num">Einträge</th><th class="list__num">Frei</th><th>Zustand</th><th></th></tr></thead>
+    <tbody>
+    {% for eintrag in ordner %}
+        <tr>
+            <td class="release">{{ eintrag.path }}</td>
+            <td>{{ {'movie': 'Filme', 'series': 'Serien', 'both': 'beides'}[eintrag.media_type] }}</td>
+            <td class="list__num">{{ eintrag.eintraege }}</td>
+            <td class="list__num">{{ eintrag.frei > 0 ? eintrag.frei|filesize : '—' }}</td>
+            <td>
+                {% if not eintrag.erreichbar %}
+                    <span class="chip chip--err">nicht erreichbar</span>
+                {% elseif not eintrag.beschreibbar %}
+                    <span class="chip chip--warn">nur lesbar</span>
+                {% else %}
+                    <span class="chip chip--ok">in Ordnung</span>
+                {% endif %}
+            </td>
+            <td style="text-align:right">
+                <button class="btn btn--small" onclick="entfernen(this, '{{ url('/einstellungen/wurzelordner/' ~ eintrag.id) }}', 'Wurzelordner entfernen?')">Entfernen</button>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<form method="post" action="{{ url('/einstellungen/wurzelordner') }}" class="tafel" style="margin-top:1.25rem">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    <div class="felder">
+        {{ f.feld('path', 'Neuer Wurzelordner', '', 'muss vorhanden und beschreibbar sein', 'text', 'D:\\Medien\\Filme') }}
+        <div class="feld">
+            <label for="f-art">Für</label>
+            <select class="field" id="f-art" name="media_type">
+                <option value="both">beides</option>
+                <option value="movie">nur Filme</option>
+                <option value="series">nur Serien</option>
+            </select>
+        </div>
+    </div>
+    <div class="tafel__fuss"><button class="btn" type="submit">Ordner hinzufügen</button></div>
+</form>
+
+<div class="eyebrow">Benennung</div>
+
+<form method="post" action="{{ url('/einstellungen/benennung') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    {{ f.schalter('rename_files', 'Dateien beim Import umbenennen',
+                  benennung.rename_files, 'ohne Umbenennung bleibt der Name des Releases stehen') }}
+    {{ f.schalter('replace_illegal_chars', 'Verbotene Zeichen ersetzen',
+                  benennung.replace_illegal_chars, 'Windows verbietet mehr Zeichen als Linux') }}
+
+    <div class="felder" style="margin-top:1rem">
+        {{ f.feld('colon_replacement', 'Doppelpunkt ersetzen durch', benennung.colon_replacement,
+                  'kommt in Filmtiteln ständig vor, ist unter Windows aber verboten') }}
+        {{ f.feld('movie_folder_format', 'Ordner eines Films', benennung.movie_folder_format) }}
+        {{ f.feld('movie_format', 'Datei eines Films', benennung.movie_format) }}
+        {{ f.feld('series_folder_format', 'Ordner einer Serie', benennung.series_folder_format) }}
+        {{ f.feld('season_folder_format', 'Staffelordner', benennung.season_folder_format) }}
+        {{ f.feld('specials_folder_format', 'Ordner der Specials', benennung.specials_folder_format) }}
+        {{ f.feld('episode_format', 'Datei einer Folge', benennung.episode_format) }}
+    </div>
+
+    <p class="dim" style="font-size:.82rem;margin-top:.9rem">
+        Platzhalter: <code class="release">{Title}</code> <code class="release">{Series}</code>
+        <code class="release">{Year}</code> <code class="release">{Episode}</code>
+        <code class="release">{Quality}</code> <code class="release">{ReleaseGroup}</code>
+        <code class="release">{season:00}</code> <code class="release">{episode:00}</code>.
+        Bleibt ein Platzhalter leer, verschwinden auch die umgebenden Klammern.
+    </p>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+
+<script>
+</script>
+<div class="eyebrow">Kennwörter für verschlüsselte Archive</div>
+<form class="tafel" method="post" action="{{ url('/einstellungen/kennwoerter') }}">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="feld">
+        <label for="kennwoerter">Eines je Zeile</label>
+        <textarea class="field" id="kennwoerter" name="kennwoerter" rows="6"
+                  placeholder="geheim&#10;# Zeilen mit # werden übersprungen&#10;anderesKennwort">{{ kennwoerter }}</textarea>
+    </div>
+
+    <div class="feld__hinweis" style="margin-top:.8rem;max-width:74ch">
+        Manche Releases liegen in einem kennwortgeschützten Archiv. Steht das Kennwort in
+        der NZB-Datei oder in geschweiften Doppelklammern im Namen — <span class="release">Film{{ '{{geheim}}' }}</span> —,
+        nimmt Foyer es von dort und gibt es dem Download-Client mit; dann braucht es diese
+        Liste gar nicht. Steht es nirgends, wird beim nächsten Versuch das nächste
+        Kennwort von hier probiert. Welche schon dran waren, merkt sich Foyer am Auftrag.
+    </div>
+
+    <label class="uebergabe" style="margin-top:1rem">
+        <input type="checkbox" name="auto_resume" value="1" {{ auto_resume ? 'checked' }}>
+        <span>Angehaltenen Download-Client selbsttätig fortsetzen</span>
+    </label>
+
+    <div class="feld__hinweis" style="margin-top:.4rem;max-width:74ch">
+        NZBGet merkt sich den Pausenzustand über einen Neustart hinweg: wer es einmal
+        angehalten hat, findet es beim nächsten Start angehalten wieder — und jeder neue
+        Auftrag legt sich stumm dazu. Foyer wirft es dann wieder an, beim Übergeben und
+        beim Abgleich. Abschalten, wenn du NZBGet nach Zeitplan pausierst; sonst kämpfen
+        die beiden gegeneinander.
+    </div>
+
+    {{ f.feld('unrar_path', 'Pfad zu unrar', unrar,
+        unrar_gefunden ? 'leer gelassen nimmt Foyer: ' ~ unrar_gefunden : 'NZBGet bringt es mit, üblich: C:\\Program Files\\NZBGet\\unrar.exe',
+        'text', unrar_gefunden ?: 'C:\\Program Files\\NZBGet\\unrar.exe') }}
+
+    <div class="feld__hinweis" style="margin-top:.4rem;max-width:74ch">
+        NZBGet entpackt die oberste Ebene. Steckt darin ein weiteres Archiv — und bei manchen
+        Releases stecken drei ineinander —, bleibt es liegen, und der Auftrag gilt trotzdem als
+        erfolgreich. Findet Foyer beim Import keine Videodatei, aber Archive, packt es sie mit
+        diesem Programm aus und sieht noch einmal nach. Ohne Eintrag sucht Foyer unrar an den
+        üblichen Orten (NZBGet, WinRAR, SABnzbd); findet es keines, wartet der Import und sagt es.
+    </div>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+
+{% endblock %}

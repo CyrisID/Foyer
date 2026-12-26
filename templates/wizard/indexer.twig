@@ -1,0 +1,51 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Assistent: Indexer – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Indexer</h1>
+    <span class="head__count">Newznab, also die üblichen Usenet-Indexer</span>
+</div>
+
+{% include 'wizard/_schritte.twig' %}
+
+{% if vorhanden is not empty %}
+    <div class="note note--ok">
+        {{ vorhanden|length }} {{ vorhanden|length == 1 ? 'Indexer ist' : 'Indexer sind' }} bereits
+        eingerichtet: {{ vorhanden|map(i => i.name)|join(', ') }}.
+        Ein weiterer schadet nicht, mehrere Quellen finden mehr.
+    </div>
+{% endif %}
+
+<form class="tafel" onsubmit="return false">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <p style="margin-top:0">
+        Wähl deinen Indexer aus der Liste, dann bleibt nur der Schlüssel zu setzen. Steht er nicht
+        dabei, trag die Grundadresse von Hand ein, ohne <code class="release">/api</code>.
+    </p>
+
+    <div class="felder">
+        {{ f.bekannte(bekannte, 'uebernehmen(this.value)') }}
+        {{ f.feld('name', 'Name', '', 'nur zur Unterscheidung in der Liste') }}
+        {{ f.feld('url', 'Adresse', '', '', 'text', 'https://indexer.example') }}
+        {{ f.feld('api_key', 'API-Schlüssel', '', 'steht im Profil deines Kontos beim Indexer', 'password') }}
+        {{ f.feld('priority', 'Vorrang', '25', '1 ist am höchsten, 50 am niedrigsten', 'number') }}
+    </div>
+    <p class="dim" id="indexer-hinweis" style="font-size:.84rem;margin:.2rem 0 0"></p>
+
+    {% set ziel = url('/assistent/indexer/pruefen') %}
+    {% include 'wizard/_befund.twig' %}
+
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="button" onclick="speichern(this)">Speichern und weiter</button>
+        <a class="btn" href="{{ url('/assistent/client') }}">Überspringen</a>
+        <span class="pruefung"></span>
+    </div>
+</form>
+
+<script src="{{ url('/assets/js/assistent-indexer.js') }}?v={{ app_version }}"
+        data-url-assistent-indexer-speichern="{{ url('/assistent/indexer/speichern') }}"
+        data-url-assistent-client="{{ url('/assistent/client') }}"></script>
+{% endblock %}

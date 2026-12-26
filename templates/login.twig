@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="{{ theme|default('auto') }}">
+<head>
+    <meta charset="utf-8">
+    {# viewport-fit=cover und theme-color gelten dem Telefon; am Schreibtisch
+       richten sie nichts an. Dafuer gibt es die Seite nur einmal - zwei
+       Fassungen derselben Anmeldeseite waren nach zwei Versionen bereits
+       auseinandergelaufen. #}
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {# Zwei Farben, damit die Leiste des Telefons nicht schwarz bleibt, wenn
+       die Seite hell ist. #}
+    <meta name="theme-color" content="#07080d" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f4f5f9" media="(prefers-color-scheme: light)">
+    <title>Anmelden – {{ app_name }}</title>
+    <link rel="icon" href="{{ url('/favicon.ico') }}?v={{ app_version }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ url('/assets/icon-180.png') }}?v={{ app_version }}">
+    <link rel="preload" as="font" type="font/woff2" href="{{ url('/assets/fonts/archivo.woff2') }}" crossorigin>
+    <link rel="stylesheet" href="{{ url('/assets/app.css') }}?v={{ app_version }}">
+</head>
+<body class="anmeldung">
+{% include '_icons.twig' %}
+{% set warte = warte|default(0) %}
+{% set falsch = error and warte == 0 and username != '' %}
+
+<div class="login">
+    {% include '_baender.twig' with {zusatz: 'login__baender'} %}
+
+    {# Das Logo setzt sich auf der Seite selbst zusammen: erst das F, dann
+       entfaltet sich der Schriftzug dahinter. Das Formular ist dabei schon
+       benutzbar. Wer die Instanz umbenannt hat, bekommt Bildmarke und
+       eigenen Namen. #}
+    <div class="login__marke">
+        {% if app_name == 'Foyer' %}
+            <div class="login__logo" role="img" aria-label="Foyer Media Server">
+                <span class="login__hof" aria-hidden="true"></span>
+                <span class="login__f" aria-hidden="true">
+                    <img class="logo--dark" src="{{ url('/assets/f-mark.webp') }}" loading="lazy" alt="">
+                    <img class="logo--light" src="{{ url('/assets/f-mark-light.png') }}" loading="lazy" alt="">
+                    <img class="login__glanz logo--dark" src="{{ url('/assets/f-mark.webp') }}" loading="lazy" alt="">
+                    <img class="login__glanz logo--light" src="{{ url('/assets/f-mark-light.png') }}" loading="lazy" alt="">
+                </span>
+                <span class="login__wort" aria-hidden="true">
+                    <img class="logo--dark" src="{{ url('/assets/logo.webp') }}" loading="lazy" alt="" srcset="{{ url('/assets/logo-klein.webp') }} 480w, {{ url('/assets/logo.webp') }} 1200w" sizes="480px">
+                    <img class="logo--light" src="{{ url('/assets/logo-light.png') }}" loading="lazy" alt="">
+                </span>
+            </div>
+        {% else %}
+            <div class="login__brand">
+                <img class="brand__mark" src="{{ url('/assets/mark.png') }}" alt="" width="44" height="44">
+                <span>{{ app_name }}</span>
+            </div>
+        {% endif %}
+        <p class="login__claim">Filme und Serien,<br><span class="login__claim-band">an einem Ort.</span></p>
+    </div>
+
+    <form class="login__box {{ error ? 'login__box--fehler' }}" method="post" action="{{ url('/login') }}" autocomplete="on">
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+        <h1 class="login__titel">Anmelden</h1>
+        <p class="login__sub">Mit deinem {{ app_name }}-Konto.</p>
+
+        {# Die Wartezeit kommt vom Server. Der Ring leert sich über genau
+           diese Zeit, die Zahl zählt mit, und danach gibt der Knopf frei. #}
+        {% if warte > 0 %}
+            <div class="login__hinweis login__hinweis--warte" role="status" data-warte="{{ warte }}" style="--dauer: {{ warte }}s">
+                <svg class="login__ring" viewBox="0 0 32 32" aria-hidden="true"><circle class="spur" cx="16" cy="16" r="12"/><circle class="bogen" cx="16" cy="16" r="12" pathLength="100"/></svg>
+                <svg class="ico login__haken" aria-hidden="true"><use href="#i-haken"/></svg>
+                <span class="login__warte-text">{{ error }}</span>
+            </div>
+        {% elseif error %}
+            <div class="login__hinweis login__hinweis--fehler" role="alert">
+                <svg class="ico" aria-hidden="true"><use href="#i-achtung"/></svg>
+                <span>{{ error }}</span>
+            </div>
+        {% endif %}
+
+        <label for="username">Benutzername</label>
+        <div class="login__feld">
+            <svg class="ico" aria-hidden="true"><use href="#i-person"/></svg>
+            <input id="username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+
+        <label for="password">Kennwort</label>
+        <div class="login__feld {{ falsch ? 'login__feld--fehler' }}">
+            <svg class="ico" aria-hidden="true"><use href="#i-schloss"/></svg>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button class="login__auge" type="button" aria-label="Kennwort anzeigen" aria-pressed="false">
+                <svg class="ico login__auge-aus" aria-hidden="true"><use href="#i-auge"/></svg>
+                <svg class="ico login__auge-an" aria-hidden="true"><use href="#i-auge-zu"/></svg>
+            </button>
+        </div>
+        <div class="login__caps" role="status" hidden>
+            <svg class="ico" aria-hidden="true"><use href="#i-gross"/></svg>Die Feststelltaste ist aktiv.
+        </div>
+
+        <button class="login__knopf" type="submit" {{ warte > 0 ? 'disabled' }}>
+            <span class="pegel" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="login__knopf-text">{{ warte > 0 ? 'Warte ' ~ warte ~ ' s' : 'Anmelden' }}</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-weiter"/></svg>
+        </button>
+
+        {% if plex is defined and plex.anmeldung %}
+            <div class="login__oder">oder</div>
+            <a class="login__plex" href="{{ url('/login/plex') }}"><svg class="ico" aria-hidden="true"><use href="#i-plex"/></svg>Mit Plex anmelden</a>
+        {% endif %}
+    </form>
+</div>
+
+<script src="{{ url('/assets/js/anmeldung.js') }}?v={{ app_version }}"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+{% import 'settings/_form.twig' as f %}
+{% set erlaubt = profil.erlaubt|default([]) %}
+
+<form method="post" action="{{ url('/einstellungen/profile') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    <input type="hidden" name="id" value="{{ profil.id|default('') }}">
+
+    {% if profil %}
+        <div class="tafel__kopf">
+            <strong>{{ profil.name }}</strong>
+            <span class="chip">{{ profil.benutzt }} {{ profil.benutzt == 1 ? 'Eintrag' : 'Einträge' }}</span>
+        </div>
+    {% endif %}
+
+    <div class="felder">
+        {{ f.feld('name', 'Name', profil.name|default(''), zusatz = profil.id|default('neu')) }}
+        <div class="feld">
+            <label for="cut-{{ profil.id|default('neu') }}">Wunschqualität</label>
+            <select class="field" id="cut-{{ profil.id|default('neu') }}" name="cutoff_quality_id">
+                {% for q in qualitaeten %}
+                    <option value="{{ q.quality_id }}" {{ profil.cutoff_quality_id|default(0) == q.quality_id ? 'selected' }}>{{ q.title }}</option>
+                {% endfor %}
+            </select>
+            <span class="feld__hinweis">
+                ist sie erreicht, wird nicht weiter gesucht.
+                <strong>Willst du UHD, nimmst du aber notfalls 1080p</strong>, kreuze unten
+                beide Bereiche an und setze die Wunschqualität auf die UHD-Stufe: Foyer holt
+                dann, was da ist, und wertet später auf. Dafür braucht es kein zweites Profil.
+            </span>
+        </div>
+    </div>
+
+    <div class="felder">
+        <div class="feld">
+            <label for="spr-{{ profil.id|default('neu') }}">Tonsprachen</label>
+            <select class="field" id="spr-{{ profil.id|default('neu') }}" name="languages">
+                {% set gewaehlt = profil.languages|default('') %}
+                <option value="" {{ gewaehlt == '' ? 'selected' }}>egal</option>
+                <option value="de" {{ gewaehlt == 'de' ? 'selected' }}>nur Deutsch</option>
+                <option value="de,en" {{ gewaehlt == 'de,en' ? 'selected' }}>Deutsch oder Englisch</option>
+                <option value="en" {{ gewaehlt == 'en' ? 'selected' }}>nur Englisch</option>
+            </select>
+        </div>
+    </div>
+    <div class="feld__hinweis" style="margin-top:.35rem">
+        Erkannt wird aus dem Release-Namen: GERMAN und DL stehen für deutschen Ton, MULTi gilt als
+        Treffer. Bei bereits vorhandenen Dateien liest ffprobe die Tonspuren aus der Datei.
+    </div>
+
+    {{ f.schalter('language_required', 'Ohne passende Sprache ablehnen',
+                  profil ? profil.language_required : false,
+                  'aus: nur bevorzugt, es wird notfalls auch anderes genommen') }}
+
+    {{ f.schalter('upgrade_allowed', 'Aufwertung erlauben',
+                  profil ? profil.upgrade_allowed : true,
+                  'ohne sie bleibt die erste brauchbare Fassung liegen') }}
+
+    <div class="eyebrow" style="margin-top:1.1rem">Erlaubte Qualitäten</div>
+    <div class="qualitaeten">
+        {% for q in qualitaeten %}
+            {% set an = q.quality_id in erlaubt %}
+            <label class="qualitaet {{ an ? 'qualitaet--on' }}">
+                <input type="checkbox" name="qualitaeten[]" value="{{ q.quality_id }}" {{ an ? 'checked' }}>
+                <span>{{ q.title }}</span>
+            </label>
+        {% endfor %}
+    </div>
+
+    {# «MULTi» ist eine Sammelangabe, keine Sprache. Meistens ist die gesuchte
+       dabei — aber eben nicht immer, und dann liegen sechzig Gigabyte im Regal,
+       die niemand anschauen kann. #}
+    <label class="uebergabe" style="margin-top:.8rem">
+        <input type="checkbox" name="multi_gilt" value="1"
+               {{ profil.multi_gilt|default(1) ? 'checked' }}>
+        <span>«MULTi» als Treffer für die verlangte Sprache zählen</span>
+    </label>
+
+    {# Was die Qualitaetsstufe nicht sagt, sagen die Formate — und hier steht,
+       wie viele Punkte ein Release mindestens mitbringen muss. #}
+    <div class="feld" style="margin-top:.8rem;max-width:18rem">
+        <label for="mindest-{{ profil.id|default('neu') }}">Mindestpunkte aus Formaten</label>
+        <input class="field" type="number" step="1"
+               id="mindest-{{ profil.id|default('neu') }}" name="min_format_score"
+               value="{{ profil.min_format_score|default(0) }}">
+        <span class="feld__hinweis">0 heisst: keine Untergrenze</span>
+    </div>
+
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="submit">{{ profil ? 'Speichern' : 'Anlegen' }}</button>
+        {% if profil %}
+            {# Ein benutztes Profil war bisher gar nicht loeschbar. Wer es ersetzt
+               hatte, musste jeden Eintrag von Hand umstellen. Deshalb steht die
+               Übernahme gleich daneben. #}
+            {% if profil.benutzt > 0 %}
+                {% set andere = profile|filter(x => x.id != profil.id) %}
+                {% if andere is not empty %}
+                    <label class="uebergabe">
+                        <span>{{ profil.benutzt }} {{ profil.benutzt == 1 ? 'Eintrag' : 'Einträge' }} übernimmt</span>
+                        <select class="field" id="ersatz-{{ profil.id }}">
+                            {% for x in andere %}
+                                <option value="{{ x.id }}">{{ x.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <button class="btn" type="button"
+                            onclick="profilEntfernen(this, {{ profil.id }}, {{ profil.name|json_encode }}, {{ profil.benutzt }})">Entfernen</button>
+                {% else %}
+                    <span class="feld__hinweis">Es gibt kein anderes Profil, auf das die Einträge wechseln könnten.</span>
+                {% endif %}
+            {% else %}
+                <button class="btn" type="button"
+                        onclick="profilEntfernen(this, {{ profil.id }}, {{ profil.name|json_encode }}, 0)">Entfernen</button>
+            {% endif %}
+        {% endif %}
+    </div>
+</form>

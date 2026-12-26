@@ -1,0 +1,55 @@
+{% import 'settings/_form.twig' as f %}
+{% set e = client.settings|default({}) %}
+{% set art = client.implementation|default('sabnzbd') %}
+
+<form method="post" action="{{ url('/einstellungen/clients') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    <input type="hidden" name="id" value="{{ client.id|default('') }}">
+
+    {% if client %}
+        <div class="tafel__kopf">
+            <strong>{{ client.name }}</strong>
+            <span class="chip">{{ art == 'sabnzbd' ? 'SABnzbd' : 'NZBGet' }}</span>
+            {% if not client.enabled %}<span class="chip chip--warn">abgeschaltet</span>{% endif %}
+        </div>
+    {% endif %}
+
+    <div class="felder">
+        {{ f.feld('name', 'Name', client.name|default(''), zusatz = client.id|default('neu')) }}
+        <div class="feld">
+            <label for="art-{{ client.id|default('neu') }}">Art</label>
+            <select class="field" id="art-{{ client.id|default('neu') }}" name="implementation">
+                <option value="sabnzbd" {{ art == 'sabnzbd' ? 'selected' }}>SABnzbd</option>
+                <option value="nzbget"  {{ art == 'nzbget'  ? 'selected' }}>NZBGet</option>
+            </select>
+        </div>
+        {{ f.feld('host', 'Server', e.host|default('127.0.0.1'), zusatz = client.id|default('neu')) }}
+        {{ f.feld('port', 'Port', e.port|default(art == 'nzbget' ? 6789 : 8080), '', 'number', zusatz = client.id|default('neu')) }}
+        {{ f.feld('url_base', 'Unterverzeichnis', e.url_base|default(''), 'nur falls nötig', zusatz = client.id|default('neu')) }}
+        {{ f.feld('api_key', 'API-Schlüssel', '', 'SABnzbd; leer lassen heißt unverändert', 'password',
+                  e.api_key|default('') ? '••••••••' : '', zusatz = client.id|default('neu')) }}
+        {{ f.feld('username', 'Benutzer', e.username|default(''), 'NZBGet', zusatz = client.id|default('neu')) }}
+        {{ f.feld('password', 'Kennwort', '', 'NZBGet; leer lassen heißt unverändert', 'password',
+                  e.password|default('') ? '••••••••' : '', zusatz = client.id|default('neu')) }}
+        {{ f.feld('movie_category', 'Kategorie für Filme', e.movie_category|default('filme'), zusatz = client.id|default('neu')) }}
+        {{ f.feld('series_category', 'Kategorie für Serien', e.series_category|default('serien'), zusatz = client.id|default('neu')) }}
+        {{ f.feld('priority', 'Vorrang', client.priority|default(1), '', 'number', zusatz = client.id|default('neu')) }}
+    </div>
+
+    {{ f.schalter('enabled', 'Aktiv', client ? client.enabled : true) }}
+    {{ f.schalter('use_ssl', 'Über HTTPS ansprechen', e.use_ssl|default(false)) }}
+    {{ f.schalter('remove_completed', 'Fertige Aufträge beim Client entfernen',
+                  client ? client.remove_completed : true, 'nach dem Import, samt Ablageordner') }}
+    {{ f.schalter('remove_failed', 'Fehlgeschlagene Aufträge entfernen',
+                  client ? client.remove_failed : true) }}
+
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="submit">{{ client ? 'Speichern' : 'Hinzufügen' }}</button>
+        <button class="btn" type="button" onclick="pruefeClient(this)">Verbindung prüfen</button>
+        {% if client %}
+            <button class="btn" type="button"
+                    onclick="entfernen(this, '{{ url('/einstellungen/clients/' ~ client.id) }}', 'Client ' + {{ client.name|json_encode }} + ' entfernen?')">Entfernen</button>
+        {% endif %}
+        <span class="pruefung"></span>
+    </div>
+</form>

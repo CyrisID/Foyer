@@ -1,0 +1,48 @@
+{#
+    Das Grundgerüst am Fernseher.
+
+    Eigenständig wie das der Handyansicht: 1920 × 1080 Punkte, bedient mit
+    Pfeiltasten, OK und Zurück (tv.js). Oben eine Leiste mit den fünf Zielen,
+    darunter die Seite. Was es hier nicht gibt — Einstellungen, System —,
+    erscheint in der gewohnten Fassung.
+#}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=1920">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url('/assets/tv.css') }}?v={{ app_version }}">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+</head>
+<body class="tv" {% block koerper %}{% endblock %}>
+
+{% set stand = is_manager ? '/warteschlange' : '/antraege' %}
+<header class="tv-kopf">
+    <img class="tv-kopf__logo" src="{{ url('/assets/logo-klein.webp') }}" alt="{{ app_name }}">
+    <nav class="tv-nav" aria-label="Hauptnavigation">
+        {% for ziel in [
+            {'nav': ['dashboard'],          'pfad': '/',          'name': 'Übersicht'},
+            {'nav': ['library'],            'pfad': '/bestand',   'name': 'Bibliothek'},
+            {'nav': ['calendar'],           'pfad': '/kalender',  'name': 'Kalender'},
+            {'nav': ['discover'],           'pfad': '/entdecken', 'name': 'Suchen'},
+            {'nav': ['queue', 'requests'],  'pfad': stand,        'name': 'Stand'}
+        ] %}
+            <a class="tv-nav__punkt {{ nav|default('') in ziel.nav ? 'tv-nav__punkt--hier' }}"
+               href="{{ url(ziel.pfad) }}" data-tv-id="nav-{{ ziel.pfad }}">{{ ziel.name }}</a>
+        {% endfor %}
+    </nav>
+    <div class="tv-kopf__wer">
+        <span>{{ user.display_name|default(user.username) }}</span>
+        <span class="tv-avatar">{{ user.username|slice(0, 2)|upper }}</span>
+    </div>
+</header>
+
+<main class="tv-inhalt">
+{% block inhalt %}{% endblock %}
+</main>
+
+<script src="{{ url('/assets/tv.js') }}?v={{ app_version }}"></script>
+{% block skript %}{% endblock %}
+</body>
+</html>

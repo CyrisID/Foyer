@@ -1,0 +1,11 @@
+-- Wann der Import einen Auftrag zuletzt vergeblich versucht hat.
+--
+-- Scheitert der Import an etwas Voruebergehendem (Zielordner nicht anlegbar,
+-- Platte voll, Datei in Benutzung), bleibt der Auftrag ein Hinweis, und der
+-- Downloadabgleich legt ihn wieder vor, solange Dateien bereitliegen. Das
+-- geschah bisher im Minutentakt: ein Importversuch, eine Fehlerzeile und ein
+-- weiterer Importauftrag je Minute, bis der Hinweis nach zwei Tagen
+-- aufgeraeumt wurde. Mit dem Zeitpunkt wartet der Abgleich eine halbe Stunde.
+--
+-- Wiederholbar: IF NOT EXISTS.
+ALTER TABLE queue_item ADD COLUMN IF NOT EXISTS import_versuch_am DATETIME NULL AFTER fortschritt_am;

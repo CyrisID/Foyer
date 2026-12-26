@@ -1,0 +1,301 @@
+{% extends 'base.twig' %}
+{% import '_row.twig' as row %}
+{% block title %}{{ item.title }} – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% set poster = item.images|poster('w342') %}
+{% set szene = item.images|poster('w1280', 'backdrop') %}
+
+{% if not item.metadata_id %}
+    <div class="note" style="margin-bottom:1.25rem">
+        Diesem Eintrag ist noch keine Quelle zugeordnet, deshalb fehlen Beschreibung, Poster und
+        die Folgenliste. <a href="{{ url('/eintrag/' ~ item.id ~ '/zuordnen') }}">Von Hand zuordnen</a>
+        dauert einen Augenblick.
+    </div>
+{% endif %}
+
+{% if auswahl_wartet %}
+    <div class="note note--warn" style="margin-bottom:1.25rem">
+        Die Metadatenquelle hat nicht geantwortet, deshalb fehlt die Folgenliste noch.
+        Foyer versucht es um {{ auswahl_wartet }} Uhr erneut und übernimmt dann die Staffelauswahl.
+    </div>
+{% endif %}
+
+<div class="detail" id="detail">
+    {% if szene %}<div class="detail__scene" style="background-image: url('{{ szene }}')"></div>{% endif %}
+
+    <div class="detail__art">
+        <div class="card__art">
+            {# Wie bei der Besetzung: der Titel steht nur da, wenn kein Bild kommt. #}
+            <div class="card__empty{{ poster ? ' card__empty--erwartet' }}">{{ item.title }}</div>
+            {% if poster %}
+                <img class="bild--einblenden" src="{{ poster }}" alt="" onload="this.classList.add('da')"
+                     onerror="this.closest('.card__art').querySelector('.card__empty').classList.remove('card__empty--erwartet'); this.remove()">
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="detail__body">
+        <div class="detail__title">
+            <h1>{{ item.title }}</h1>
+            {% if item.year %}<span class="year">{{ item.year }}</span>{% endif %}
+            {% for w in wertungen %}
+                <span class="wertung" title="{{ w.name }}{{ w.votes ? ', ' ~ w.votes|number_format(0, ',', '.') ~ ' Stimmen' }}">
+                    <span class="wertung__quelle">{{ w.name }}</span>
+                    <span class="wertung__zahl">{{ w.value|number_format(1, ',', '.') }}</span>
+                    <span class="wertung__max">/10</span>
+                </span>
+            {% endfor %}
+        </div>
+
+        {% if item.overview %}<p class="detail__text">{{ item.overview }}</p>{% endif %}
+
+        <div class="detail__chips">
+            <span class="chip">{{ item.media_type == 'movie' ? 'Film' : 'Serie' }}</span>
+            {% if is_manager and profile_alle|default([])|length > 1 %}
+                {# Das Profil war eine reine Anzeige. Wer sich beim Aufnehmen
+                   vertippt hatte, musste den Eintrag löschen und neu anlegen —
+                   dabei ist die Wunschqualität der Grund, aus dem Foyer
+                   überhaupt sucht. #}
+                <select class="chipwahl" onchange="profilAendern(this)"
+                        title="Wunschqualität ändern">
+                    {% for p in profile_alle %}
+                        <option value="{{ p.id }}"
+                                {{ p.id == item.quality_profile_id ? 'selected' }}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            {% else %}
+                <span class="chip chip--brass">{{ profile.name }}</span>
+            {% endif %}
+            <span class="chip">{{ item.status|zustand }}</span>
+            {% for genre in genres|slice(0, 3) %}<span class="chip">{{ genre }}</span>{% endfor %}
+            {% if item.network %}<span class="chip">{{ item.network }}</span>{% endif %}
+            {% if item.certification %}<span class="chip">{{ item.certification }}</span>{% endif %}
+            {% if not item.monitored %}<span class="chip chip--warn">pausiert</span>{% endif %}
+            {% if item.last_info_sync is null %}<span class="chip chip--warn">ohne Metadaten</span>{% endif %}
+        </div>
+
+        {% include '_reihe.twig' %}
+
+        {# Im Kopf statt unter der Dateiliste: die Besetzung gehört zum Titel,
+           nicht zum Bestand. Dasselbe Stück nutzt die Vorschau auf einen
+           kommenden Film. #}
+        {% include '_besetzung.twig' %}
+    </div>
+
+    {% if is_manager %}
+    <div class="detail__actions">
+        <button class="btn" onclick="foyerPost('{{ url('/eintrag/' ~ item.id ~ '/suchen') }}').then(r => r && alert('Suche läuft.'))">Alles suchen</button>
+        <a class="btn {{ item.metadata_id ? '' : 'btn--primary' }}" href="{{ url('/eintrag/' ~ item.id ~ '/zuordnen') }}">
+            {{ item.metadata_id ? 'Zuordnung ändern' : 'Zuordnen' }}</a>
+        <a class="btn" href="{{ url('/eintrag/' ~ item.id ~ '/releases') }}">Releases suchen</a>
+        <button class="btn" onclick="foyerPost('{{ url('/eintrag/' ~ item.id ~ '/ueberwachen') }}').then(() => location.reload())">
+            {{ item.monitored ? 'Pausieren' : 'Fortsetzen' }}
+        </button>
+        {% if item.media_type == 'series' %}
+            <button class="btn" title="Ändern, welche Staffeln und Folgen überwacht werden"
+                    onclick="staffelnHolen(this, { item_id: {{ item.id }} })">Staffeln ändern</button>
+        {% endif %}
+        <button class="btn" title="Metadaten der Quelle und Angaben aus den Dateien neu einlesen"
+                onclick="angabenAuffrischen(this)">Angaben auffrischen</button>
+        <button class="btn btn--danger" onclick="eintragLoeschen()">Löschen</button>
+    </div>
+    {% endif %}
+    {% if item.metadata_source == 'tmdb' and item.tmdb_id %}
+        {# Quellenangabe nach den Vorgaben von TMDB: ein freigegebenes Logo,
+           unveraendert und kleiner als das eigene. Nur, wo Beschreibung, Besetzung
+           und Bilder wirklich von TMDB stammen; bei Eintraegen aus Plex waere sie
+           falsch. Der Pflichthinweis steht auf der Seite «Über». #}
+        <a class="detail__quelle" href="https://www.themoviedb.org/{{ item.media_type == 'series' ? 'tv' : 'movie' }}/{{ item.tmdb_id }}"
+           target="_blank" rel="noopener" title="Auf TMDB ansehen">
+            <span>Angaben von</span>
+            <img src="{{ url('/assets/tmdb.svg') }}" alt="The Movie Database" width="85" height="11">
+        </a>
+    {% endif %}
+</div>
+
+{% if item.media_type == 'series' %}
+    {% set current = seasons[selected]|default([]) %}
+    <div class="seasons">
+        {% for number, units in seasons %}
+            {% set have = units|filter(u => u.file_id is not null)|length %}
+            <a href="{{ url('/eintrag/' ~ item.id ~ '?staffel=' ~ number) }}"
+               aria-current="{{ number == selected ? 'true' : 'false' }}">
+                {{ number == 0 ? 'Specials' : 'Staffel ' ~ number }}
+            </a>
+        {% endfor %}
+        <span class="seasons__note">
+            {{ current|filter(u => u.file_id is not null)|length }} von {{ current|length }} vorhanden
+        </span>
+    </div>
+{% else %}
+    {% set current = units %}
+{% endif %}
+
+{% if current is empty %}
+    <div class="empty">
+        <strong>Noch keine Folgen bekannt.</strong>
+        Ohne Metadaten weiß Foyer nicht, welche Folgen es gibt.
+    </div>
+{% else %}
+<div class="rows">
+    {% for unit in current %}
+        <div class="row {{ unit.state == 'unaired' ? 'row--dim' }}">
+            {{ row.mark(unit.state, unit.progress) }}
+
+            {% if item.media_type == 'series' %}
+                <span class="row__num">{{ '%02d'|format(unit.episode) }}</span>
+            {% endif %}
+
+            <span class="row__title">
+                {{ unit.title|default(item.title) }}
+                {% if unit.air_date and unit.state == 'unaired' %}
+                    <span class="sub">· sendet am {{ unit.air_date|datum }}</span>
+                {% endif %}
+            </span>
+
+            {% if unit.state == 'downloading' %}
+                {% if unit.queue_status == 'queued' %}
+                    <span class="row__meta">wartet</span>
+                {% else %}
+                    <span class="row__meta" style="color: var(--brass)">lädt · {{ unit.progress }} %</span>
+                {% endif %}
+            {% elseif unit.file_id %}
+                <span class="chip">{{ unit.quality }}{% if unit.quality_revision > 1 %} r{{ unit.quality_revision }}{% endif %}</span>
+                {% if unit.languages %}
+                    <span class="chip" title="Tonspuren in der Datei">{{ unit.languages|upper|replace({',': ' '}) }}</span>
+                {% endif %}
+                {% if unit.media_source == 'ffprobe' %}
+                    <span class="dim" style="font-size:.72rem" title="aus der Datei gelesen, nicht aus dem Namen">geprüft</span>
+                {% endif %}
+            {% elseif unit.state == 'missing' %}
+                <span class="row__meta">fehlt</span>
+            {% endif %}
+
+            {% if unit.file_id %}
+                <span class="row__size">{{ unit.size|filesize }}</span>
+            {% elseif is_manager and unit.state == 'missing' %}
+                <span class="row__actions">
+                    <button class="btn btn--small"
+                            onclick="foyerPost('{{ url('/folge/' ~ unit.id ~ '/suchen') }}').then(r => r && (this.textContent = 'läuft'))">Suchen</button>
+                    <a class="btn btn--small" href="{{ url('/folge/' ~ unit.id ~ '/releases') }}">Auswählen</a>
+                </span>
+            {% else %}
+                <span class="row__size"></span>
+            {% endif %}
+        </div>
+
+        {% if unit.medien %}
+            <details class="medien">
+                <summary>
+                    {{ unit.medien.video|join(' · ') }}
+                    {%- if unit.medien.ton is not empty %} · {{ unit.medien.ton|length }}
+                        {{ unit.medien.ton|length == 1 ? 'Tonspur' : 'Tonspuren' }}{% endif %}
+                </summary>
+                <dl class="medien__liste">
+                    {% if unit.medien.bitrate %}
+                        <dt>Bitrate</dt>
+                        <dd>{{ (unit.medien.bitrate / 1000)|round }} kbit/s
+                            {%- if unit.medien.bitrate_geschaetzt %}
+                                <span class="dim">(ganze Datei; die Videospur nennt keine eigene)</span>
+                            {% endif %}</dd>
+                    {% endif %}
+                    {% if unit.medien.laufzeit %}
+                        <dt>Laufzeit</dt>
+                        <dd>{{ (unit.medien.laufzeit // 3600) }} h {{ ((unit.medien.laufzeit % 3600) // 60) }} min</dd>
+                    {% endif %}
+                    {% if unit.medien.ton is not empty %}
+                        <dt>Ton</dt>
+                        <dd>{% for spur in unit.medien.ton %}{{ spur }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>
+                    {% endif %}
+                    {% if unit.medien.untertitel is not empty %}
+                        <dt>Untertitel</dt>
+                        <dd>{{ unit.medien.untertitel|join(', ') }}</dd>
+                    {% endif %}
+                    {% if unit.medien.dv5 or unit.umwandlung %}
+                        {% set uw = unit.umwandlung %}
+                        <dt>Dolby Vision</dt>
+                        <dd>
+                            {%- if uw is null -%}
+                                Profil 5 ohne HDR10-Grundschicht; die Umwandlung nach HDR10 ist vorgemerkt.
+                            {%- elseif uw.status == 'wartet' -%}
+                                Profil 5; wartet auf die Umwandlung nach HDR10 (Platz {{ uw.platz }}).
+                            {%- elseif uw.status == 'laeuft' -%}
+                                Wird nach HDR10 umgewandelt: {{ uw.fortschritt }}.
+                            {%- elseif uw.status == 'tausch' -%}
+                                {{ uw.meldung }}
+                            {%- elseif uw.status == 'fertig' -%}
+                                Aus Profil 5 nach HDR10 umgewandelt am {{ uw.finished_at|datum('d.m.Y') }}.
+                                {{ uw.original_geloescht ? 'Das Original ist gelöscht.' : 'Das Original liegt bis ' ~ uw.original_bis|datum('d.m.Y') ~ ' unter ' }}
+                                {%- if not uw.original_geloescht %}<span class="release">{{ uw.original }}</span>.{% endif %}
+                            {%- elseif uw.status == 'fehler' -%}
+                                Profil 5; die Umwandlung ist gescheitert: {{ uw.meldung }}
+                            {%- else -%}
+                                Profil 5; {{ uw.status == 'abgebrochen' ? 'die Umwandlung wurde abgebrochen.' : 'nicht umgewandelt.' }}
+                            {%- endif -%}
+                        </dd>
+                    {% endif %}
+                    {% if unit.aufraeumen %}
+                        {% set au = unit.aufraeumen %}
+                        <dt>Spuren</dt>
+                        <dd>
+                            {%- if au.status == 'wartet' -%}
+                                Überzählige Spuren werden entfernt (Platz {{ au.platz }}).
+                            {%- elseif au.status == 'laeuft' -%}
+                                Überzählige Spuren werden entfernt: {{ au.fortschritt }}.
+                            {%- elseif au.status == 'tausch' -%}
+                                {{ au.meldung }}
+                            {%- elseif au.status == 'fertig' -%}
+                                Am {{ au.finished_at|datum('d.m.Y') }} entfernt: {{ au.entfernt }}.
+                                {{ au.original_geloescht ? 'Das Original ist gelöscht.' : 'Das Original liegt bis ' ~ au.original_bis|datum('d.m.Y') ~ ' unter ' }}
+                                {%- if not au.original_geloescht %}<span class="release">{{ au.original }}</span>.{% endif %}
+                            {%- elseif au.status == 'fehler' -%}
+                                Das Entfernen überzähliger Spuren ist gescheitert: {{ au.meldung }}
+                            {%- elseif au.status == 'abgebrochen' -%}
+                                Das Entfernen überzähliger Spuren wurde abgebrochen.
+                            {%- else -%}
+                                {{ au.meldung|default('Nichts zu entfernen.') }}
+                            {%- endif -%}
+                        </dd>
+                    {% endif %}
+                    <dt>Datei</dt>
+                    <dd class="release">{{ unit.relative_path }}</dd>
+                </dl>
+            </details>
+        {% endif %}
+    {% endfor %}
+</div>
+{{ row.legend() }}
+{% endif %}
+
+{# Auch ohne bekannte Folgen: der Knopf «Staffeln ändern» steht immer da und
+   ruft staffelnHolen auf. Stand die Einbindung im Zweig mit Folgen, endete
+   ein Klick bei einer Serie ohne Folgenliste in einem Skriptfehler. #}
+{% if item.media_type == 'series' %}{% include '_staffelwahl.twig' %}{% endif %}
+
+{% if is_manager and history is not empty %}
+    <div class="eyebrow">Verlauf</div>
+    <div class="rows">
+    {% for entry in history|slice(0, 8) %}
+        <div class="row">
+            <span class="mark {{ entry.event_type == 'download_folder_imported' ? 'mark--complete' : (entry.event_type == 'download_failed' ? 'mark--missing' : 'mark--upgradable') }}"></span>
+            <span class="row__title release">{{ entry.source_title }}</span>
+            <span class="row__meta">{{ {
+                'grabbed': 'geholt', 'download_folder_imported': 'importiert',
+                'download_failed': 'fehlgeschlagen'
+            }[entry.event_type]|default(entry.event_type) }}</span>
+            <span class="row__when">{{ entry.occurred_at|datum('d.m. H:i') }}</span>
+        </div>
+    {% endfor %}
+    </div>
+{% endif %}
+
+<script src="{{ url('/assets/js/eintrag.js') }}?v={{ app_version }}"
+        data-url-eintrag-profil="{{ url('/eintrag/' ~ item.id ~ '/profil') }}"
+        data-url-eintrag-medienangaben="{{ url('/eintrag/' ~ item.id ~ '/medienangaben') }}"
+        data-item-title="{{ item.title|json_encode(15) }}"
+        data-dateien-gesamt="{{ dateien_gesamt|default(0) }}"
+        data-url-eintrag-loeschen="{{ url('/eintrag/' ~ item.id ~ '/loeschen') }}"
+        data-url-bestand="{{ url('/bestand') }}"></script>
+{% include '_farbe.twig' %}
+{% endblock %}

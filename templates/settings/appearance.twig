@@ -1,0 +1,81 @@
+{% extends 'base.twig' %}
+{% block title %}Darstellung – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: 'Darstellung gilt nur für dein Konto'} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+
+<form method="post" action="{{ url('/einstellungen/darstellung') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="eyebrow">Farbschema</div>
+    <div class="choices">
+        {% for wert, angabe in {
+            'auto':  {'name': 'Automatisch', 'text': 'folgt dem Betriebssystem'},
+            'light': {'name': 'Hell',        'text': 'Tageslicht durch Glas'},
+            'dark':  {'name': 'Dunkel',      'text': 'der abgedunkelte Saal'}
+        } %}
+            <label class="choice {{ prefs.theme == wert ? 'choice--on' }}">
+                <input type="radio" name="theme" value="{{ wert }}" {{ prefs.theme == wert ? 'checked' }}>
+                <span class="choice__probe choice__probe--{{ wert }}" aria-hidden="true"></span>
+                <span>
+                    <strong>{{ angabe.name }}</strong>
+                    <span class="dim">{{ angabe.text }}</span>
+                </span>
+            </label>
+        {% endfor %}
+    </div>
+
+    <div class="eyebrow">Übersichtsseite</div>
+    <label class="switch">
+        <input type="checkbox" name="banner" value="1" {{ prefs.banner ? 'checked' }}>
+        <span class="switch__track" aria-hidden="true"><span class="switch__knob"></span></span>
+        <span>
+            <strong>Begrüßungsband anzeigen</strong>
+            <span class="dim">die große Zeile ganz oben mit Anrede und Stand</span>
+        </span>
+    </label>
+
+    <div class="eyebrow">Navigation</div>
+    <label class="switch">
+        <input type="checkbox" name="leiste_eingeklappt" value="1" {{ prefs.leiste_eingeklappt ? 'checked' }}>
+        <span class="switch__track" aria-hidden="true"><span class="switch__knob"></span></span>
+        <span>
+            <strong>Navigation einklappen</strong>
+            <span class="dim">nur die Symbole, die Namen erscheinen beim Darüberfahren — umschaltbar auch am Pfeil oben in der Navigation</span>
+        </span>
+    </label>
+
+    <div class="eyebrow">Filme &amp; Serien</div>
+    <div class="choices choices--flat">
+        {% for wert, beschriftung in {'list': 'Als Liste', 'poster': 'Als Poster'} %}
+            <label class="choice {{ prefs.view == wert ? 'choice--on' }}">
+                <input type="radio" name="view" value="{{ wert }}" {{ prefs.view == wert ? 'checked' }}>
+                <span><strong>{{ beschriftung }}</strong></span>
+            </label>
+        {% endfor %}
+    </div>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+
+<div class="eyebrow">Ansicht</div>
+<div class="tafel tafel--breit">
+    <p style="margin-top:0">
+        Foyer wählt die Ansicht sonst nach der Fensterbreite: unter 720 Pixeln die
+        Handyansicht, darüber die gewohnte. Hier lässt sie sich festhalten — nützlich,
+        um die Handyansicht am Schreibtisch anzusehen, ohne das Fenster zu verkleinern.
+    </p>
+
+    <div class="ansichtwahl">
+        <button class="btn" type="button" data-ansicht="">Automatisch</button>
+        <button class="btn" type="button" data-ansicht="handy-fest">Immer Handyansicht</button>
+        <button class="btn" type="button" data-ansicht="schreibtisch-fest">Immer Schreibtisch</button>
+    </div>
+    <p class="dim" id="ansichtstand" style="font-size:.78rem;margin:.6rem 0 0"></p>
+</div>
+
+<script src="{{ url('/assets/js/darstellung.js') }}?v={{ app_version }}"
+        data-url-start="{{ url('/') }}"></script>
+{% endblock %}

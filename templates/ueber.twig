@@ -1,0 +1,68 @@
+{% extends 'base.twig' %}
+{% block title %}Über – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Über {{ app_name }}</h1>
+    <span class="head__count">{{ app_version }}</span>
+</div>
+
+<p class="dim" style="font-size:.86rem;max-width:66ch">
+    Foyer führt Filme und Serien an einem Ort zusammen: was vorliegt, was fehlt und
+    was demnächst erscheint. Die Daten dahinter kommen aus fremden Quellen, und die
+    gehören genannt.
+</p>
+
+<div class="eyebrow">Woher die Daten kommen</div>
+
+{% if tmdb %}
+    {# TMDB verlangt Logo und diesen Satz, beide in einem «Über»-Bereich, und das
+       Logo weniger prominent als das eigene Zeichen. Es steht deshalb hier und
+       nicht in der Kopfzeile, und es ist das offizielle, unverändert in Farbe
+       und Seitenverhältnis. #}
+    <div class="nachweis">
+        <img src="{{ url('/assets/tmdb.svg') }}" alt="The Movie Database" width="150" height="19">
+        <div class="nachweis__text">
+            This product uses the TMDB API but is not endorsed or certified by TMDB.<br>
+            Filmdaten, Beschreibungen, Bilder und Erscheinungstermine von
+            <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">The Movie Database</a>.
+        </div>
+    </div>
+{% endif %}
+
+{% if omdb %}
+    <div class="nachweis">
+        <div class="nachweis__text">
+            <strong>OMDb</strong> — die IMDb-Bewertungen auf den Detailseiten.
+            Foyer steht in keiner Verbindung zu IMDb oder Amazon.
+            <a href="https://www.omdbapi.com" target="_blank" rel="noreferrer">omdbapi.com</a>
+        </div>
+    </div>
+{% endif %}
+
+{% if plex %}
+    <div class="nachweis">
+        <div class="nachweis__text">
+            <strong>Plex</strong> — Metadaten und Bilder aus der eigenen Plex-Installation.
+            Foyer ist kein Erzeugnis von Plex und wird von Plex weder unterstützt noch geprüft.
+        </div>
+    </div>
+{% endif %}
+
+{% if not tmdb and not omdb and not plex %}
+    <div class="empty">
+        <strong>Keine fremde Quelle eingerichtet.</strong>
+        Sobald unter Einstellungen eine Metadatenquelle hinterlegt ist, steht hier ihr Nachweis.
+    </div>
+{% endif %}
+
+<div class="eyebrow">Womit Foyer gebaut ist</div>
+<div class="nachweis">
+    <div class="nachweis__text">
+        PHP 8.3 mit <a href="https://twig.symfony.com" target="_blank" rel="noreferrer">Twig</a>,
+        MariaDB, IIS. Medienangaben liest
+        <a href="https://ffmpeg.org" target="_blank" rel="noreferrer">ffprobe</a> aus den Dateien.
+        Schriften: Archivo und Archivo Expanded.
+    </div>
+</div>
+{% endblock %}

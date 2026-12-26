@@ -1,0 +1,169 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * ffmpeg-Attrappe fuer tests/umwandlung_test.php.
+ *
+ * Was sie kann, steht in verhalten.json daneben: ob libplacebo und Vulkan
+ * eingebaut sind, ob Vulkan sich oeffnen laesst, ob NVENC aufgefuehrt ist und
+ * laeuft, ob libplacebo noch apply_dovi kennt.
+ *
+ * Beim Umwandeln liest sie die Quelle (deren JSON, siehe ffprobe-Attrappe),
+ * schreibt Fortschrittsbloecke wie -progress und legt als Ergebnis dasselbe
+ * JSON ohne Dolby Vision ab. Der Abschnitt «attrappe» der Quelle steuert sie:
+ * schritte, pause (Sekunden), fehler, kurz (halbe Laufzeit), ohne_ton.
+ *
+ * Mit «-map 0:N» bleiben nur diese Spuren, in dieser Reihenfolge. Wird nur
+ * kopiert (kein hevc_nvenc, kein libx265), bleibt das Bild, wie es ist, mit
+ * Dolby Vision; «-disposition:a:N +default» macht die Tonspur N zur Standardspur.
+ */
+
+$verhalten = array_merge([
+    'placebo' => true, 'vulkan' => true, 'vulkan_laeuft' => true,
+    'nvenc' => true, 'nvenc_laeuft' => true, 'apply_dovi' => false,
+], (array) json_decode((string) @file_get_contents(__DIR__ . '/verhalten.json'), true));
+
+$argumente = array_slice($argv, 1);
+$hat       = static fn (string $wert): bool => in_array($wert, $argumente, true);
+$nach      = static function (string $schalter) use ($argumente): ?string {
+    $stelle = array_search($schalter, $argumente, true);
+
+    return $stelle === false ? null : ($argumente[$stelle + 1] ?? null);
+};
+
+if ($hat('-version')) {
+    echo "ffmpeg version n8.1-attrappe Copyright (c) 2000-2026 the FFmpeg developers\n";
+    echo 'configuration: --enable-gpl' . ($verhalten['placebo'] ? ' --enable-libplacebo' : '')
+        . ($verhalten['vulkan'] ? ' --enable-vulkan' : '') . " --enable-libx265\n";
+    exit(0);
+}
+
+if ($hat('-encoders')) {
+    echo " V....D libx265              libx265 H.265 / HEVC (codec hevc)\n";
+    echo $verhalten['nvenc'] ? " V....D hevc_nvenc           NVIDIA NVENC hevc encoder (codec hevc)\n" : '';
+    exit(0);
+}
+
+if ($nach('-h') === 'filter=libplacebo') {
+    echo "Filter libplacebo\n  Apply a custom libplacebo shader.\n";
+    echo $verhalten['apply_dovi'] ? "  apply_dovi        <boolean>    ..FV....... Apply Dolby Vision metadata (default true)\n" : '';
+    echo "  tonemapping       <int>        ..FV....... Tone-mapping algorithm\n";
+    exit(0);
+}
+
+$quelle = $nach('-i');
+
+if ($quelle !== null && str_starts_with($quelle, 'testsrc')) {
+    if ($hat('hevc_nvenc')) {
+        if (!$verhalten['nvenc_laeuft']) {
+            fwrite(STDERR, "[hevc_nvenc @ 0x1] Driver does not support the required nvenc API version. Required: 13.1 Found: 13.0\n");
+            exit(1);
+        }
+
+        exit(0);
+    }
+
+    if (!$verhalten['vulkan_laeuft']) {
+        fwrite(STDERR, "[AVHWDeviceContext @ 0x2] No devices found.\nFailed to set value 'vulkan=vk:0' for option 'init_hw_device': Invalid argument\n");
+        exit(1);
+    }
+
+    exit(0);
+}
+
+if ($quelle === null || !is_file($quelle)) {
+    fwrite(STDERR, "$quelle: No such file or directory\n");
+    exit(1);
+}
+
+$daten     = (array) json_decode((string) file_get_contents($quelle), true);
+$steuerung = (array) ($daten['attrappe'] ?? []);
+$ziel      = (string) end($argumente);
+$protokoll = $nach('-progress');
+$dauer     = (float) ($daten['format']['duration'] ?? 60);
+$schritte  = max(1, (int) ($steuerung['schritte'] ?? 3));
+
+if ($steuerung['fehler'] ?? false) {
+    fwrite(STDERR, "[Parsed_libplacebo_1 @ 0x3] Failed creating renderer\nError while filtering: Invalid argument\n");
+    exit(1);
+}
+
+// Eine halbe Datei, wie sie ein Abbruch hinterliesse.
+file_put_contents($ziel, 'halb');
+
+for ($i = 1; $i <= $schritte; $i++) {
+    usleep((int) (1_000_000 * (float) ($steuerung['pause'] ?? 0.05)));
+
+    if ($protokoll !== null) {
+        file_put_contents($protokoll, sprintf(
+            "frame=%d\nfps=24.00\nout_time_us=%d\nout_time=00:00:00\nspeed=1.50x\nprogress=%s\n",
+            $i * 100, (int) ($dauer * $i / $schritte * 1_000_000), $i === $schritte ? 'end' : 'continue'
+        ), FILE_APPEND);
+    }
+}
+
+// Nur die verlangten Spuren, neu durchnumeriert wie bei ffmpeg.
+$karten = [];
+
+foreach ($argumente as $stelle => $wert) {
+    if ($wert === '-map' && preg_match('/^0:(\d+)$/', (string) ($argumente[$stelle + 1] ?? ''), $t) === 1) {
+        $karten[] = (int) $t[1];
+    }
+}
+
+if ($karten !== []) {
+    $auswahl = [];
+
+    foreach ($karten as $karte) {
+        foreach ($daten['streams'] as $stelle => $spur) {
+            if ((int) ($spur['index'] ?? $stelle) === $karte) {
+                $auswahl[] = $spur;
+            }
+        }
+    }
+
+    foreach ($auswahl as $stelle => $spur) {
+        $auswahl[$stelle]['index'] = $stelle;
+    }
+
+    $daten['streams'] = $auswahl;
+}
+
+foreach ($argumente as $stelle => $wert) {
+    if (preg_match('/^-disposition:a:(\d+)$/', (string) $wert, $t) === 1 && ($argumente[$stelle + 1] ?? '') === '+default') {
+        $ton = 0;
+
+        foreach ($daten['streams'] as $nummer => $spur) {
+            if (($spur['codec_type'] ?? '') === 'audio' && $ton++ === (int) $t[1]) {
+                $daten['streams'][$nummer]['disposition']['default'] = 1;
+            }
+        }
+    }
+}
+
+$kopie = !$hat('hevc_nvenc') && !$hat('libx265');
+
+foreach ($daten['streams'] as $nummer => $spur) {
+    if (!$kopie && ($spur['codec_type'] ?? '') === 'video') {
+        unset($daten['streams'][$nummer]['side_data_list']);
+        $daten['streams'][$nummer]['color_space']     = 'bt2020nc';
+        $daten['streams'][$nummer]['color_transfer']  = 'smpte2084';
+        $daten['streams'][$nummer]['color_primaries'] = 'bt2020';
+    }
+}
+
+if ($steuerung['kurz'] ?? false) {
+    $daten['format']['duration'] = (string) ($dauer / 2);
+}
+
+if ($steuerung['ohne_ton'] ?? false) {
+    $daten['streams'] = array_values(array_filter($daten['streams'],
+        static fn (array $spur): bool => ($spur['codec_type'] ?? '') !== 'audio'));
+}
+
+unset($daten['attrappe']);
+$daten['format']['filename'] = $ziel;
+file_put_contents($ziel, json_encode($daten, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+exit(0);

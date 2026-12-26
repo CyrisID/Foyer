@@ -1,0 +1,48 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Umwandlung – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: ''} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+
+{# Bis 0.8.38 unter Allgemein. #}
+<form method="post" action="{{ url('/einstellungen/umwandlung') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="eyebrow">Medieninformationen</div>
+    <div class="feldreihe">
+        {{ f.feld('ffprobe_path', 'Pfad zu ffprobe', werte.ffprobe_path|default(''),
+                  'leer lassen heißt: selbst suchen', 'text',
+                  'C:\\inetpub\\wwwroot\\foyer\\tools\\ffprobe.exe') }}
+        <button class="btn btn--small" type="button"
+                onclick="pruefe(this, '{{ url('/einstellungen/ffprobe-test') }}', ['ffprobe_path'])">ffprobe prüfen</button>
+        <span class="pruefung"></span>
+    </div>
+    <details class="mehr">
+        <summary>Wo gesucht wird</summary>
+        <p>Gesucht wird ohne Eintrag in dieser Reihenfolge: Umgebungsvariable <code class="release">FFPROBE</code>,
+           der Ordner <code class="release">tools</code> neben dem Programm, dann der Suchpfad. Am
+           einfachsten legst du <code class="release">ffprobe.exe</code> nach <code class="release">tools</code>.
+           Ohne ffprobe fehlen nur die Angaben zu Codec und Auflösung.</p>
+    </details>
+
+    <div class="eyebrow">Umwandeln und aufräumen</div>
+    <div class="schalterliste">
+        {# Ab Werk aus: ob der Fernseher Dolby Vision kann, weiss Foyer nicht. #}
+        {{ f.schalter('umwandlung_aktiv', 'Dolby Vision 5 umwandeln',
+                      werte.umwandlung_aktiv|default('0') == '1',
+                      'nur für Fernseher ohne Dolby Vision: Dateien mit Profil 5 werden nach HDR10 umgerechnet') }}
+        {# Ab Werk aus: es entfernt Sprachen, die jemand vielleicht doch will. #}
+        {{ f.schalter('spuren_aufraeumen', 'Überzählige Spuren entfernen',
+                      werte.spuren_aufraeumen|default('0') == '1',
+                      'Ton und Untertitel in den Sprachen des Qualitätsprofils und in der Originalsprache bleiben, der Rest kommt ohne Neukodieren weg, bei neuen Downloads und im Bestand') }}
+    </div>
+    <p class="dim" style="font-size:.82rem;margin:.6rem 0 0">Das Original bleibt bei beiden {{ aufbewahren }} Tage liegen.</p>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+
+<script src="{{ url('/assets/js/einstellungen-pruefen.js') }}?v={{ app_version }}"></script>
+{% endblock %}

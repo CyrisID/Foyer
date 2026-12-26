@@ -1,0 +1,48 @@
+{% extends 'base.twig' %}
+{% block title %}Sicherheit – {{ app_name }}{% endblock %}
+
+{#
+   Wo laeuft etwas unverschluesselt?
+
+   Die Frage laesst sich nicht an einer Stelle beantworten, weil die Daten ueber
+   mehrere Strecken laufen. Deshalb eine Zeile je Strecke, gruppiert nach dem,
+   wer sie betreibt — und mit dem, was zu tun waere, direkt daneben. Ein Befund
+   ohne Handlungsanweisung ist nur eine Beunruhigung.
+#}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: offen == 0 ? 'nichts offen' : offen ~ (offen == 1 ? ' Punkt offen' : ' Punkte offen')} %}
+
+<p class="dim" style="font-size:.84rem;max-width:74ch">
+    Geprüft wird, was eingerichtet ist, nicht was theoretisch ginge. Die längste Strecke
+    ist die vom Download-Client zum Newsserver: darüber laufen die Daten selbst, und
+    einsehen kann Foyer sie nicht — dafür wird der Client nach seinen eigenen
+    Einstellungen gefragt.
+</p>
+
+{% set letzter = '' %}
+{% for b in befunde %}
+    {% if b.bereich != letzter %}
+        {% if letzter != '' %}</div>{% endif %}
+        <div class="eyebrow">{{ b.bereich }}</div>
+        <div class="rows">
+        {% set letzter = b.bereich %}
+    {% endif %}
+
+    <div class="row">
+        <span class="mark {{ b.stufe == 'ok' ? 'mark--complete'
+            : (b.stufe == 'warn' ? 'mark--upgradable' : 'mark--unaired') }}"></span>
+        <span class="row__title">
+            <strong>{{ b.name }}</strong>
+            <span class="dim" style="display:block;font-size:.8rem">{{ b.text }}</span>
+        </span>
+    </div>
+{% endfor %}
+{% if befunde is not empty %}</div>{% endif %}
+
+<p class="dim" style="font-size:.8rem;margin-top:1.4rem;max-width:74ch">
+    Grau heisst: unverschlüsselt, aber die Verbindung verlässt den Rechner oder das
+    eigene Netz nicht. Das ist kein Fehler, nur der Hinweis, dass es beim ersten Schritt
+    nach aussen zu einem wird.
+</p>
+{% endblock %}

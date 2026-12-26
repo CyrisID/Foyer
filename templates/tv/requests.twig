@@ -1,0 +1,48 @@
+{% extends 'tv/base.twig' %}
+{% block title %}Stand – {{ app_name }}{% endblock %}
+{% block koerper %}data-tv-auffrischen="60"{% endblock %}
+
+{% block inhalt %}
+<section class="tv-reihe">
+    <h2 class="tv-reihe__kopf">{{ mine|default(false) ? 'Deine Wünsche' : 'Wünsche' }} <span>{{ requests|length }}</span></h2>
+    {% if requests is empty %}
+        <div class="tv-leer" style="margin:24px 0">
+            <strong>Noch nichts gewünscht.</strong>
+            Unter «Suchen» lässt sich etwas wünschen.
+        </div>
+    {% else %}
+        <div class="tv-zeilen">
+            {% for r in requests %}
+                {% set bild = {'poster': r.poster_path}|poster('w185') ?: r.item_images|poster('w185') %}
+                {% set ziel = r.library_id ? url('/eintrag/' ~ r.library_id) : null %}
+                {% if ziel %}<a class="tv-zeile" href="{{ ziel }}">{% else %}<div class="tv-zeile" tabindex="0" data-tv-id="antrag-{{ r.id }}">{% endif %}
+                    <div class="tv-zeile__bild">{% if bild %}<img src="{{ bild }}" alt="" loading="lazy">{% endif %}</div>
+                    <div class="tv-zeile__text">
+                        <div class="tv-zeile__titel">{{ r.title }}</div>
+                        <div class="tv-zeile__sub">
+                            {{- r.media_type == 'series' ? 'Serie' : 'Film' }}
+                            {{- r.year ? ' · ' ~ r.year }}
+                            {{- r.auswahl ? ' · ' ~ r.auswahl }}
+                            {{- not mine|default(false) and r.requester ? ' · von ' ~ r.requester -}}
+                        </div>
+                        <div class="tv-chips" style="margin:10px 0 0">
+                            {% if r.status == 'pending' %}
+                                <span class="tv-chip tv-chip--warn">wartet auf Freigabe</span>
+                            {% elseif r.status == 'declined' %}
+                                <span class="tv-chip tv-chip--err">abgelehnt</span>
+                            {% elseif r.total and r.have >= r.total %}
+                                <span class="tv-chip tv-chip--ok">vorhanden</span>
+                            {% elseif r.have %}
+                                <span class="tv-chip tv-chip--ok">{{ r.have }} von {{ r.total }} da</span>
+                            {% else %}
+                                <span class="tv-chip">freigegeben, wird gesucht</span>
+                            {% endif %}
+                        </div>
+                        {% if r.decline_reason %}<div class="tv-zeile__hinweis">{{ r.decline_reason }}</div>{% endif %}
+                    </div>
+                {% if ziel %}</a>{% else %}</div>{% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

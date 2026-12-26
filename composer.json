@@ -1,0 +1,32 @@
+{
+    "name": "foyer/foyer",
+    "description": "Vereinheitlichte Verwaltung fuer Filme und Serien mit Antragsverwaltung, fuer Windows und IIS",
+    "type": "project",
+    "license": "GPL-3.0-or-later",
+    "require": {
+        "php": ">=8.3",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-json": "*",
+        "ext-curl": "*",
+        "ext-mbstring": "*",
+        "ext-simplexml": "*",
+        "ext-fileinfo": "*",
+        "ext-openssl": "*",
+        "twig/twig": "^3.14"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Testing\\": "tests/doubles/"
+        }
+    }
+}

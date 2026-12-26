@@ -1,0 +1,37 @@
+{% extends 'tv/base.twig' %}
+{% import 'tv/_kachel.twig' as k %}
+{% block title %}Kalender – {{ app_name }}{% endblock %}
+
+{% set wochentage = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'] %}
+
+{% block inhalt %}
+{% if eintraege is empty %}
+    <div class="tv-leer">
+        <strong>Nichts in Sicht.</strong>
+        Neue Folgen, Film- und Serienstarts erscheinen hier, sobald Foyer sie kennt.
+    </div>
+{% else %}
+    {% for tag in eintraege|keys|sort %}
+        {% set liste = eintraege[tag] %}
+        <section class="tv-reihe">
+            <h2 class="tv-tag">
+                {{ tag == today ? 'Heute' : wochentage[tag|date('w')] }}
+                <span>{{ tag|datum('d.m.Y') }}</span>
+            </h2>
+            <div class="tv-band">
+                {% for e in liste %}
+                    {# Bei Folgen zeigt die Marke, ob sie schon da ist; bei Filmen, wie sie erscheinen.
+                       Ein Serienstart ohne Eintrag fuehrt zur Suche beim Indexer. #}
+                    {% set marke = e.art == 'serie'
+                        ? ({'da': 'da', 'fehlt': 'fehlt', 'laedt': 'laedt', 'start': 'start'}[e.zustand]|default('serie'))
+                        : e.art %}
+                    {{ k.kachel(e.bild, e.titel, e.sub,
+                                e.ziel ? url('/eintrag/' ~ e.ziel)
+                                       : (e.suche ? url('/entdecken') ~ '?art=series&q=' ~ e.suche|url_encode : null),
+                                marke) }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endfor %}
+{% endif %}
+{% endblock %}

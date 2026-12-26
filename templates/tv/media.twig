@@ -1,0 +1,118 @@
+{% extends 'tv/base.twig' %}
+{% import 'tv/_kachel.twig' as k %}
+{% block title %}{{ item.title }} – {{ app_name }}{% endblock %}
+
+{% set poster = item.images|poster('w500') %}
+{% set heldbild = item.images|poster('w1280', 'backdrop') ?: poster %}
+
+{% block inhalt %}
+<div class="tv-held" style="height:520px">
+    {% if heldbild %}<img src="{{ heldbild }}" alt="">{% endif %}
+</div>
+
+<div class="tv-detail">
+    <div>
+        {% if poster %}<img class="tv-detail__poster" src="{{ poster }}" alt="">{% endif %}
+    </div>
+    <div>
+        <h1 class="tv-detail__titel">{{ item.title }}</h1>
+        <div class="tv-chips">
+            {% if item.year %}<span class="tv-chip">{{ item.year }}</span>{% endif %}
+            <span class="tv-chip">{{ item.media_type == 'series' ? 'Serie' : 'Film' }}</span>
+            {% if item.status and item.status != 'unknown' %}<span class="tv-chip">{{ item.status|zustand }}</span>{% endif %}
+            {% if item.certification %}<span class="tv-chip">{{ item.certification }}</span>{% endif %}
+            {% for g in genres|default([])|slice(0, 3) %}<span class="tv-chip">{{ g }}</span>{% endfor %}
+            {% for w in wertungen|default([]) %}
+                <span class="tv-chip">{{ w.name }} {{ w.value|number_format(1, ',', '.') }}</span>
+            {% endfor %}
+        </div>
+
+        {% if item.overview %}
+            <p class="tv-detail__text tv-detail__text--kurz" id="beschreibung">{{ item.overview }}</p>
+        {% endif %}
+
+        <div class="tv-detail__knoepfe">
+            {% if item.overview %}
+                <button class="tv-knopf" type="button" data-tv-start
+                        onclick="document.getElementById('beschreibung').classList.toggle('tv-detail__text--kurz');
+                                 this.textContent = this.textContent === 'Ganzer Text' ? 'Kürzer' : 'Ganzer Text'">Ganzer Text</button>
+            {% endif %}
+            {% if is_manager %}
+                <button class="tv-knopf tv-knopf--haupt" type="button"
+                        onclick="var b = this; tvPost('{{ url('/eintrag/' ~ item.id ~ '/suchen') }}').then(function (r) {
+                                     if (r) { b.textContent = 'wird gesucht'; tvMeldung('Foyer sucht nach allem, was fehlt.'); } })">
+                    Alles suchen</button>
+            {% endif %}
+        </div>
+
+        {% if item.media_type != 'series' %}
+            <div class="tv-zeilen" style="margin-top:34px">
+                {% for u in units %}
+                    <div class="tv-zeile" tabindex="0">
+                        <span class="tv-punkt tv-punkt--{{ u.state }}"></span>
+                        <div class="tv-zeile__text">
+                            <div class="tv-zeile__titel">{{ u.file_id ? 'Im Bestand' : 'Noch nicht da' }}</div>
+                            <div class="tv-zeile__sub">{{ k.zustand(u) }}</div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if item.media_type == 'series' and seasons is not empty %}
+    {% set gewaehlt = seasons|keys|last %}
+    <section class="tv-reihe" style="margin-top:46px">
+        <h2 class="tv-reihe__kopf">Staffeln <span>{{ units|length }} Folgen</span></h2>
+        <div class="tv-staffeln">
+            {% for nummer, folgen in seasons %}
+                {% set vorhanden = folgen|filter(f => f.state == 'complete' or f.state == 'upgradable')|length %}
+                <button class="tv-knopf" type="button" data-staffel="{{ nummer }}"
+                        onclick="staffelZeigen('{{ nummer }}')">
+                    {{ nummer == 0 ? 'Extras' : 'Staffel ' ~ nummer }}
+                    <span style="opacity:.7;font-weight:400">{{ vorhanden }}/{{ folgen|length }}</span></button>
+            {% endfor %}
+        </div>
+
+        {% for nummer, folgen in seasons %}
+            <div class="tv-zeilen" data-folgen="{{ nummer }}" {{ nummer != gewaehlt ? 'hidden' }}>
+                {% for u in folgen %}
+                    <div class="tv-zeile" tabindex="0">
+                        <span class="tv-punkt tv-punkt--{{ u.state }}"></span>
+                        <div class="tv-zeile__text">
+                            <div class="tv-zeile__titel">
+                                Folge {{ u.episode }}{{ u.title ? ' · ' ~ u.title }}</div>
+                            <div class="tv-zeile__sub">{{ k.zustand(u) }}</div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endfor %}
+    </section>
+{% endif %}
+
+{% if reihe %}
+    <section class="tv-reihe">
+        <h2 class="tv-reihe__kopf">{{ reihe.name }}</h2>
+        <div class="tv-band">
+            {% for teil in reihe.teile %}
+                {{ k.kachel(teil.bild, teil.title,
+                            (teil.year ?: 'ohne Termin') ~ (teil.zustand == 'vorhanden' ? ' · im Bestand'
+                                : (teil.zustand == 'laedt' ? ' · lädt' : (teil.zustand == 'vorgemerkt' ? ' · wird gesucht' : ''))),
+                            teil.item_id ? url('/eintrag/' ~ teil.item_id) : null) }}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+{% endblock %}
+
+{% block skript %}
+<script>
+function staffelZeigen(nummer) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-folgen]'), function (block) {
+        block.hidden = block.getAttribute('data-folgen') !== nummer;
+    });
+}
+</script>
+{% endblock %}

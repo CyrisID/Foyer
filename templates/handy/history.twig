@@ -1,0 +1,47 @@
+{% extends 'handy/base.twig' %}
+{% set seitentitel = 'Verlauf' %}
+{% block title %}Verlauf – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.4rem">
+    {% if events is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Noch nichts geschehen.</strong>
+            Hier steht später, was geholt, ersetzt und gelöscht wurde.
+        </div>
+    {% else %}
+        {% for entry in events %}
+            <div class="zeile">
+                <div class="zeile__kopf">
+                    <span class="mark mark--{{ {
+                        'grabbed': 'downloading', 'download_folder_imported': 'complete',
+                        'download_failed': 'missing'
+                    }[entry.event_type]|default('queued') }}"></span>
+                    <div style="min-width:0;flex:1">
+                        <strong>{{ entry.item_title }}</strong>
+                        <span class="zeile__sub">
+                            {{ {
+                                'grabbed': 'geholt', 'download_folder_imported': 'übernommen',
+                                'download_failed': 'fehlgeschlagen'
+                            }[entry.event_type]|default(entry.event_type) }}
+                            {{- entry.quality ? ' · ' ~ entry.quality }}
+                            · {{ entry.occurred_at|datum('d.m.Y H:i') }}
+                        </span>
+                        {% if entry.source_title %}
+                            <span class="zeile__hinweis release">{{ entry.source_title }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+
+        {% if pager.seiten > 1 %}
+            <div class="mehrladen">
+                {% if pager.seite > 1 %}<a class="btn" href="?seite={{ pager.seite - 1 }}">zurück</a>{% endif %}
+                <span class="dim">{{ pager.seite }} / {{ pager.seiten }}</span>
+                {% if pager.seite < pager.seiten %}<a class="btn" href="?seite={{ pager.seite + 1 }}">weiter</a>{% endif %}
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

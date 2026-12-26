@@ -1,0 +1,30 @@
+{# Seitenleiste. Der Aufrufer gibt die Grundadresse ohne Seitenzahl mit. #}
+{% macro leiste(pager, basis) %}
+    {% if pager.braucht %}
+        <nav class="pager" aria-label="Seiten">
+            <span class="pager__stand">{{ pager.von }} bis {{ pager.bis }} von {{ pager.gesamt }}</span>
+
+            {% if pager.seite > 1 %}
+                <a href="{{ basis }}seite={{ pager.seite - 1 }}" rel="prev">Zurück</a>
+            {% else %}
+                <span class="pager__aus">Zurück</span>
+            {% endif %}
+
+            {% for zahl in pager.leiste %}
+                {% if zahl is null %}
+                    <span class="pager__luecke">…</span>
+                {% elseif zahl == pager.seite %}
+                    <span aria-current="page">{{ zahl }}</span>
+                {% else %}
+                    <a href="{{ basis }}seite={{ zahl }}">{{ zahl }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if pager.seite < pager.seiten %}
+                <a href="{{ basis }}seite={{ pager.seite + 1 }}" rel="next">Weiter</a>
+            {% else %}
+                <span class="pager__aus">Weiter</span>
+            {% endif %}
+        </nav>
+    {% endif %}
+{% endmacro %}

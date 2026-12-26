@@ -1,0 +1,61 @@
+{% extends 'base.twig' %}
+{% block title %}Assistent: Fertig – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head"><h1>Erste Suche</h1></div>
+
+{% include 'wizard/_schritte.twig' %}
+
+<div class="tafel">
+    <div class="eyebrow">Was jetzt steht</div>
+    <div class="rows">
+        <div class="row">
+            <span class="mark {{ indexer is not empty ? 'mark--complete' : 'mark--missing' }}"></span>
+            <span class="row__title">Indexer</span>
+            <span class="row__meta">{{ indexer is not empty ? indexer|map(i => i.name)|join(', ') : 'keiner' }}</span>
+        </div>
+        <div class="row">
+            <span class="mark {{ clients is not empty ? 'mark--complete' : 'mark--missing' }}"></span>
+            <span class="row__title">Download-Client</span>
+            <span class="row__meta">{{ clients is not empty ? clients|map(c => c.name)|join(', ') : 'keiner' }}</span>
+        </div>
+    </div>
+
+    {% if indexer is empty or clients is empty %}
+        <div class="note" style="margin-top:1.25rem">
+            Solange eines von beidem fehlt, kann Foyer nichts holen.
+            Beides lässt sich jederzeit in den Einstellungen nachtragen.
+        </div>
+    {% else %}
+        <p style="margin-top:1.25rem">
+            Damit ist Foyer arbeitsfähig. Es fehlen derzeit
+            <strong>{{ wanted }}</strong> {{ wanted == 1 ? 'Folge' : 'Folgen' }}, die überwacht
+            werden und bereits gesendet wurden.
+        </p>
+
+        <p class="dim" style="font-size:.88rem">
+            Die erste Suche kann eine Weile dauern und stösst je nach Fehlbestand viele Downloads
+            an. Der Fortschritt steht auf der Übersicht und in der Warteschlange.
+        </p>
+
+        <div class="tafel__fuss">
+            <button class="btn btn--primary" type="button" onclick="suchen(this)">Jetzt suchen lassen</button>
+            <a class="btn" href="{{ url('/') }}">Zur Übersicht</a>
+            <span class="pruefung"></span>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+async function suchen(knopf) {
+    const anzeige = knopf.parentElement.querySelector('.pruefung');
+    knopf.disabled = true;
+    anzeige.textContent = 'wird eingereiht';
+    const antwort = await foyerPost('{{ url('/assistent/suchen') }}');
+    if (!antwort) { knopf.disabled = false; anzeige.textContent = ''; return; }
+    anzeige.textContent = 'eingereiht, der Dienst übernimmt';
+    anzeige.className = 'pruefung pruefung--ok';
+    setTimeout(() => location.href = '{{ url('/') }}', 1500);
+}
+</script>
+{% endblock %}

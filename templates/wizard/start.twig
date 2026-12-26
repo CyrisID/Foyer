@@ -1,0 +1,56 @@
+{% extends 'base.twig' %}
+{% block title %}Assistent – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Assistent</h1>
+    <span class="head__count">Indexer und Download-Client anbinden</span>
+</div>
+
+{% include 'wizard/_schritte.twig' %}
+
+<div class="tafel">
+    <p style="margin-top:0">
+        Foyer braucht zwei Gegenstellen, um zu arbeiten: einen <strong>Indexer</strong>, der sagt,
+        was es gibt, und einen <strong>Download-Client</strong>, der es holt. Der Assistent bindet
+        beide an und prüft dabei nicht nur, ob eine Verbindung zustande kommt, sondern auch, ob sie
+        später wirklich trägt.
+    </p>
+
+    <div class="eyebrow">Was schon steht</div>
+    <div class="rows">
+        <div class="row">
+            <span class="mark {{ ordner > 0 ? 'mark--complete' : 'mark--missing' }}"></span>
+            <span class="row__title">Wurzelordner</span>
+            <span class="row__meta">{{ ordner > 0 ? ordner ~ ' eingerichtet' : 'noch keiner' }}</span>
+        </div>
+        <div class="row">
+            <span class="mark {{ metadaten.bereit ? 'mark--complete' : 'mark--upgradable' }}"></span>
+            <span class="row__title">Metadatenquelle</span>
+            <span class="row__meta" style="flex: 0 1 auto; white-space: normal; text-align: right">{{ metadaten.text }}</span>
+        </div>
+        <div class="row">
+            <span class="mark {{ indexer > 0 ? 'mark--complete' : 'mark--missing' }}"></span>
+            <span class="row__title">Indexer</span>
+            <span class="row__meta">{{ indexer > 0 ? indexer ~ ' eingerichtet' : 'noch keiner' }}</span>
+        </div>
+        <div class="row">
+            <span class="mark {{ clients > 0 ? 'mark--complete' : 'mark--missing' }}"></span>
+            <span class="row__title">Download-Client</span>
+            <span class="row__meta">{{ clients > 0 ? clients ~ ' eingerichtet' : 'noch keiner' }}</span>
+        </div>
+    </div>
+
+    {% if ordner == 0 %}
+        <div class="note" style="margin-top:1.25rem">
+            Ohne Wurzelordner weiß Foyer nicht, wohin die Dateien sollen. Das lässt sich
+            unter <a href="{{ url('/einstellungen/medien') }}">Einstellungen, Medien</a> nachholen.
+        </div>
+    {% endif %}
+
+    <div class="tafel__fuss">
+        <a class="btn btn--primary" href="{{ url('/assistent/indexer') }}">Mit dem Indexer beginnen</a>
+        <a class="btn" href="{{ url('/einstellungen/indexer') }}">Lieber von Hand</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,285 @@
+{% extends 'handy/base.twig' %}
+{% import 'handy/_kachel.twig' as k %}
+{% block title %}{{ item.title }} – {{ app_name }}{% endblock %}
+
+{# Szenenbild, ersatzweise das Poster. Das Poster setzt die Vorlage selbst,
+   wie am Schreibtisch: der Kommentar hier behauptete bis 0.8.12, der
+   Controller gebe es mit. Das tat er nie, und am Telefon fehlte es immer. #}
+{% set poster = item.images|poster('w342') %}
+{% set heldbild = item.images|poster('w780', 'backdrop') ?: poster %}
+
+{% block inhalt %}
+{# Ohne Bild gibt es keinen Kopf, in den der Titel hineinragen koennte. Der
+   leere Kopf zog die Seite trotzdem um seine negativen Raender nach oben:
+   Titel, Jahr und «Alles suchen» lagen dann unter der Kopfzeile, und die Seite
+   begann mitten in den Knoepfen. Das traf jeden Eintrag ohne Metadaten. #}
+{% if heldbild %}
+    <div class="dtl__held"><img src="{{ heldbild }}" alt=""></div>
+{% endif %}
+
+<div class="h__inhalt">
+    <div class="dtl__unten {{ heldbild ? '' : 'dtl__unten--ohnebild' }}">
+        <div class="dtl__zeile">
+            {% if poster %}<img class="dtl__poster" src="{{ poster }}" alt="">{% endif %}
+            <div style="min-width:0">
+                <h1 class="dtl__titel">{{ item.title }}</h1>
+                <div class="dtl__meta">
+                    {% if item.year %}<span class="dtl__wert">{{ item.year }}</span>{% endif %}
+                    {% for w in wertungen %}
+                        <span class="dtl__wert">{{ w.name }} <b>{{ w.value|number_format(1, ',', '.') }}</b></span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        {% if auswahl_wartet %}
+            <p class="note dtl__ohnequelle">
+                Die Metadatenquelle hat nicht geantwortet. Neuer Versuch um {{ auswahl_wartet }} Uhr,
+                dann gilt die Staffelauswahl.
+            </p>
+        {% endif %}
+
+        {% if not item.metadata_id %}
+            {# Wie am Schreibtisch: sagen, warum Poster und Beschreibung fehlen,
+               und was hilft. Ohne das sah die Seite nur kaputt aus. #}
+            <p class="note dtl__ohnequelle">
+                Noch keiner Quelle zugeordnet, deshalb fehlen Poster und Beschreibung.
+                {% if is_manager %}
+                    <a href="{{ url('/eintrag/' ~ item.id ~ '/zuordnen') }}">Von Hand zuordnen</a>
+                {% else %}
+                    Foyer versucht es beim nächsten Abgleich erneut.
+                {% endif %}
+            </p>
+        {% endif %}
+
+        {% if is_manager %}
+            <div class="dtl__haupt">
+                <button class="btn btn--primary" type="button"
+                        onclick="foyerPost('{{ url('/eintrag/' ~ item.id ~ '/suchen') }}')
+                                 .then(r => r &amp;&amp; (this.textContent = 'wird gesucht'))">
+                    Alles suchen</button>
+                <a class="btn" href="{{ url('/eintrag/' ~ item.id ~ '/releases') }}">Releases</a>
+            </div>
+
+            {# Fünf Schaltflächen untereinander wären ein Drittel des Bildschirms.
+               Als Symbolreihe kosten sie eine Zeile und bleiben mit dem Daumen
+               erreichbar. #}
+            <div class="dtl__mehr">
+                <a href="{{ url('/eintrag/' ~ item.id ~ '/zuordnen') }}">
+                    <svg class="ico"><use href="#i-search"/></svg>Zuordnen</a>
+                <button type="button"
+                        onclick="foyerPost('{{ url('/eintrag/' ~ item.id ~ '/ueberwachen') }}')
+                                 .then(r => r &amp;&amp; location.reload())">
+                    <svg class="ico"><use href="#i-clock"/></svg>
+                    {{ item.monitored ? 'Pausieren' : 'Fortsetzen' }}</button>
+                <button type="button" onclick="angabenAuffrischen(this)">
+                    <svg class="ico"><use href="#i-pulse"/></svg>Auffrischen</button>
+                {% if item.media_type == 'series' %}
+                    <button type="button" onclick="staffelnHolen(this, { item_id: {{ item.id }} })">
+                        <svg class="ico"><use href="#i-tune"/></svg>Staffeln</button>
+                {% endif %}
+                <button type="button" onclick="eintragLoeschen()">
+                    <svg class="ico"><use href="#i-out"/></svg>Löschen</button>
+            </div>
+        {% endif %}
+
+        {% if is_manager and profile_alle|default([])|length > 1 %}
+            {# Die Wunschqualität ist der Grund, aus dem Foyer überhaupt sucht.
+               Sie nur beim Aufnehmen wählen zu können hiess: wer sich vertippt
+               hat, muss löschen und neu anlegen. #}
+            <div class="profilwahl">
+                <label for="profil">Wunschqualität</label>
+                <select class="field" id="profil" onchange="profilAendern(this)">
+                    {% for p in profile_alle %}
+                        <option value="{{ p.id }}"
+                                {{ p.id == item.quality_profile_id ? 'selected' }}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        {% endif %}
+
+        <div class="held__chips held__chips--inhalt" style="margin-top:.9rem">
+            <span>{{ item.media_type == 'series' ? 'Serie' : 'Film' }}</span>
+            {% if item.status and item.status != 'unknown' %}<span>{{ item.status|zustand }}</span>{% endif %}
+            {% if item.certification %}<span>{{ item.certification }}</span>{% endif %}
+            {% for g in genres|default([])|slice(0, 3) %}<span>{{ g }}</span>{% endfor %}
+        </div>
+
+        {% if item.overview %}
+            <p class="dtl__text dtl__text--kurz">{{ item.overview }}</p>
+            <button class="dtl__mehrtext" type="button">mehr</button>
+        {% if item.metadata_source == 'tmdb' and item.tmdb_id %}
+            {# Quellenangabe nach den Vorgaben von TMDB: ein freigegebenes Logo,
+               unveraendert und kleiner als das eigene. Nur, wo Beschreibung, Besetzung
+               und Bilder wirklich von TMDB stammen; bei Eintraegen aus Plex waere sie
+               falsch. Der Pflichthinweis steht auf der Seite «Über». #}
+            <a class="dtl__quelle" href="https://www.themoviedb.org/{{ item.media_type == 'series' ? 'tv' : 'movie' }}/{{ item.tmdb_id }}"
+               target="_blank" rel="noopener" title="Auf TMDB ansehen">
+                <span>Angaben von</span>
+                <img src="{{ url('/assets/tmdb.svg') }}" alt="The Movie Database" width="85" height="11">
+            </a>
+        {% endif %}
+        {% endif %}
+    </div>
+
+    {# Die Reihe, zu der der Film gehoert. Am Schreibtisch steht sie seit
+       0.80.0; am Telefon nimmt sie denselben Bandaufbau wie die Besetzung,
+       damit sie sich mit dem Daumen schieben laesst. #}
+    {% if reihe %}
+        <section class="reihe">
+            <div class="reihe__kopf"><h2>{{ reihe.name }}</h2></div>
+            <div class="reihe__band">
+                {% for teil in reihe.teile %}
+                    <a class="kachel kachel--{{ teil.zustand }}"
+                       href="{{ teil.item_id
+                           ? url('/eintrag/' ~ teil.item_id)
+                           : url('/vorschau/' ~ teil.tmdb_id) }}">
+                        <div class="kachel__bild {{ teil.bild ? 'kachel__bild--erwartet' }}">
+                            {% if teil.bild %}
+                                <img class="bild--einblenden" src="{{ teil.bild }}" alt="" loading="lazy"
+                                     onload="this.classList.add('da')"
+                                     onerror="this.closest('.kachel__bild').classList.remove('kachel__bild--erwartet'); this.remove()">
+                            {% endif %}
+                        </div>
+                        <div class="kachel__titel">{{ teil.title }}</div>
+                        <div class="kachel__sub">
+                            {{- teil.year ?: 'ohne Termin' }}
+                            {%- if teil.zustand == 'vorhanden' %} · im Bestand
+                            {%- elseif teil.zustand == 'laedt' %} · lädt
+                            {%- elseif teil.zustand == 'vorgemerkt' %} · wird gesucht
+                            {%- endif -%}
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+            {# Am Telefon kein Haken je Kachel — mit dem Daumen ist das
+               Gefummel. Ein Weg für alles Fehlende reicht hier. #}
+            {% set fehlende = reihe.teile|filter(t => t.zustand == 'fehlt') %}
+            {% if is_manager and fehlende is not empty %}
+                <div style="padding:0 1rem .4rem">
+                    {# Mit den Titeln, wie am Schreibtisch. Ohne sie hiessen die
+                       neuen Eintraege bis zum Metadatenabgleich «TMDB 12345»,
+                       im Protokoll ebenso, und der Platzhalter blieb danach als
+                       Nebentitel am Eintrag haengen. #}
+                    <button class="btn btn--small"
+                            data-teile="{{ fehlende|map(t => [t.tmdb_id, t.title])|json_encode }}"
+                            onclick="reiheAlleAufnehmen(this)">
+                        Alle {{ fehlende|length }} fehlenden aufnehmen</button>
+                </div>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if besetzung is not empty %}
+        <section class="reihe">
+            <div class="reihe__kopf"><h2>Besetzung</h2></div>
+            <div class="reihe__band">
+                {% for p in besetzung %}
+                    <a class="kachel kachel--rund" href="{{ url(p.href) }}">
+                        {# Der Anfangsbuchstabe ist der Rueckfall, nicht der
+                           Vorlauf: wo ein Bild erwartet wird, bleibt er
+                           verborgen und kommt nur zurueck, wenn das Laden
+                           scheitert. Am Schreibtisch war das in 0.46.1 schon
+                           behoben, hier nicht — dieselbe Falle zweimal. #}
+                        <div class="kachel__foto">
+                            <div class="kachel__bild {{ p.bild ? 'kachel__bild--erwartet' }}">
+                                {% if p.bild %}
+                                    <img class="bild--einblenden" src="{{ p.bild }}" alt="" loading="lazy"
+                                         onload="this.classList.add('da')"
+                                         onerror="this.closest('.kachel__bild').classList.remove('kachel__bild--erwartet'); this.remove()">
+                                {% endif %}
+                            </div>
+                            {% if p.anzahl > 1 %}
+                                <span class="kachel__zahl" aria-label="{{ p.anzahl }} Titel im Bestand">{{ p.anzahl }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="kachel__titel">{{ p.name }}</div>
+                        {% if p.rolle %}<div class="kachel__sub">{{ p.rolle }}</div>{% endif %}
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+{% if item.media_type == 'series' %}
+    {# Nach Staffeln gefaltet. Bei «The Odd Sock Theory» stuenden sonst
+       zweihundertvierzig Folgen untereinander, und man scrollte an allem
+       vorbei, was man sucht. Der Controller gruppiert ohnehin schon — die
+       Schreibtischansicht benutzt dieselben Daten. #}
+    <div class="reihe__kopf" style="margin-top:1.2rem">
+        <h2>Folgen</h2>
+        <span class="dim">{{ units|length }} in {{ seasons|length }} Staffeln</span>
+    </div>
+
+    {% for nummer, folgen in seasons %}
+        {% set vorhanden = folgen|filter(f => f.state == 'complete' or f.state == 'upgradable')|length %}
+        {% set fehlend = folgen|filter(f => f.state == 'missing')|length %}
+
+        {# Bei wenigen Folgen bringt das Falten nichts, dann steht alles offen.
+           Ab vierzig ist alles zu — und zwar ausnahmslos.
+
+           Der erste Entwurf klappte Staffeln mit fehlenden Folgen auf. Das
+           klingt hilfreich und ist es nicht: bei einer frisch aufgenommenen
+           Serie fehlt ueberall etwas, also stuenden wieder alle
+           zweihundertvierzig Folgen untereinander. Eine Regel, die im
+           haeufigsten Fall das Gegenteil bewirkt, ist keine. #}
+        {% set offen = units|length < 40 %}
+
+        <div class="staffelblock {{ offen ? 'staffelblock--offen' }}">
+            <button class="staffelblock__kopf" type="button">
+                <span class="staffelblock__pfeil">&#9654;</span>
+                <span class="staffelblock__name">
+                    {{ nummer == 0 ? 'Extras' : 'Staffel ' ~ nummer }}</span>
+                <span class="staffelblock__zahl">
+                    {{ folgen|length }} {{ folgen|length == 1 ? 'Folge' : 'Folgen' }}
+                    {%- if fehlend %} · {{ fehlend }} fehlt{% endif -%}
+                </span>
+                <span class="staffelblock__balken" aria-hidden="true">
+                    <i style="width:{{ folgen|length ? (vorhanden / folgen|length * 100)|round : 0 }}%"></i>
+                </span>
+            </button>
+
+            <div class="staffelblock__folgen">
+                {% for u in folgen %}
+                    <div class="dtl__datei">
+                        <span class="mark mark--{{ u.state }}"></span>
+                        <div>
+                            <strong>
+                                E{{ '%02d'|format(u.episode) }}{{ u.title ? ' · ' ~ u.title }}</strong>
+                            <span>{{ k.zustand(u) }}</span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endfor %}
+{% else %}
+    <div class="reihe__kopf" style="margin-top:1.2rem">
+        <h2>Datei</h2>
+        <span class="dim">{{ units|length }}</span>
+    </div>
+
+    {% for u in units %}
+        <div class="dtl__datei">
+            <span class="mark mark--{{ u.state }}"></span>
+            <div>
+                <strong>{{ u.title|default(item.title) }}</strong>
+                <span>{{ k.zustand(u) }}</span>
+            </div>
+        </div>
+    {% endfor %}
+{% endif %}
+</div>
+
+{% if item.media_type == 'series' %}{% include '_staffelwahl.twig' %}{% endif %}
+{% endblock %}
+
+{% block skript %}
+<script src="{{ url('/assets/js/handy-eintrag.js') }}?v={{ app_version }}"
+        data-url-eintrag-profil="{{ url('/eintrag/' ~ item.id ~ '/profil') }}"
+        data-url-eintrag-medienangaben="{{ url('/eintrag/' ~ item.id ~ '/medienangaben') }}"
+        data-item-title="{{ item.title }}"
+        data-url-eintrag-loeschen="{{ url('/eintrag/' ~ item.id ~ '/loeschen') }}"
+        data-url-bestand="{{ url('/bestand') }}"
+        data-url-reihe-aufnehmen="{{ url('/reihe/aufnehmen') }}"></script>
+{% endblock %}

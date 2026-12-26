@@ -1,0 +1,48 @@
+{% extends 'base.twig' %}
+{% block title %}Kalender – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Kalender</h1>
+    <div class="head__tools">
+        <button class="btn btn--small an" data-filter="alle">alles</button>
+        <button class="btn btn--small" data-filter="serie">Serien</button>
+        <button class="btn btn--small" data-filter="kino">Kinostarts</button>
+        <button class="btn btn--small" data-filter="heim">Heimkino</button>
+        <span style="width:.5rem"></span>
+        <button class="btn btn--small an" id="automatik" title="Mehrere Termine an einem Tag wechseln von selbst">Wechsel: automatisch</button>
+    </div>
+</div>
+
+{% if eintraege is empty %}
+    <div class="empty">
+        <strong>Nichts in Sicht.</strong>
+        {% if filmtermine %}
+            Sendetermine kommen mit den Metadaten, Film- und Serienstarts über die Aufgabe
+            <span class="release">UpcomingReleases</span> auf der Systemseite.
+        {% else %}
+            Sendetermine kommen mit den Metadaten. Film- und Serienstarts sind abgeschaltet.
+        {% endif %}
+    </div>
+{% else %}
+    <div id="kal" class="kal kal--wochen"></div>
+
+    <div class="legend" style="margin-top:1.2rem">
+        <span><span class="kal__punkt kal__punkt--da"></span>Folge liegt vor</span>
+        <span><span class="kal__punkt kal__punkt--fehlt"></span>Folge fehlt</span>
+        <span><span class="kal__punkt kal__punkt--kommt"></span>noch nicht gesendet</span>
+        <span><span class="kal__punkt kal__punkt--start"></span>Serienstart, nicht im Bestand</span>
+        <span><span class="kal__punkt kal__punkt--kino"></span>Kinostart</span>
+        <span><span class="kal__punkt kal__punkt--heim"></span>Heimkino, ab jetzt zu holen</span>
+    </div>
+
+    <script id="kal-daten" type="application/json">{{ eintraege|json_encode(15)|raw }}</script>
+    <script src="{{ url('/assets/js/kalender.js') }}?v={{ app_version }}"
+            data-mehr="{{ mehr|json_encode(15) }}"
+            data-today="{{ today|json_encode(15) }}"
+            data-url-eintrag="{{ url('/eintrag/') }}"
+            data-url-vorschau="{{ url('/vorschau/') }}"
+            data-url-entdecken="{{ url('/entdecken') }}"
+            data-url-kalender-vormerken="{{ url('/kalender/vormerken') }}"></script>
+{% endif %}
+{% endblock %}

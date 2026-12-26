@@ -1,0 +1,416 @@
+{% extends 'base.twig' %}
+{% import '_pager.twig' as blatt %}
+{% import '_row.twig' as row %}
+{% set aufwertung = aufwertung|default(false) %}
+{% set ausgenommen = ausgenommen|default(false) %}
+{% block title %}{{ aufwertung ? 'Unter Wunschqualität' : 'In Bearbeitung' }} – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>{{ ausgenommen ? 'Von der Aufwertung ausgenommen'
+        : (aufwertung ? 'Unter Wunschqualität' : 'In Bearbeitung') }}</h1>
+    <span class="head__count">{{ pager.gedeckelt ? 'mehr als ' }}{{ pager.gesamt }} {{ pager.gesamt == 1 ? 'Eintrag' : 'Einträge' }}</span>
+    <div class="head__tools">
+        {% if not ausgenommen|default(false) %}
+            <button class="btn btn--small"
+                    onclick="foyerPost('{{ url('/aufgabe/' ~ (aufwertung ? 'SearchUpgrades' : 'SearchWanted')) }}').then(r => r && alert('Suche läuft im Hintergrund.'))">Alles suchen</button>
+        {% endif %}
+    </div>
+</div>
+
+{% if aufwertung %}
+    <p class="dim" style="font-size:.82rem;margin-top:-.4rem">
+        {% if ausgenommen %}
+            Für diese Einträge wird keine bessere Fassung mehr gesucht. Sie sind vollständig
+            vorhanden und bleiben es; nur die Aufwertung ist abgewählt.
+            <a href="{{ url('/unter-wunsch') }}">zurück zur Liste</a>
+        {% else %}
+            Diese Einträge sind versorgt, aber nicht fertig: es liegt eine Fassung unter der
+            Wunschqualität des Profils. Gesucht wird einmal am Tag und je Eintrag erst nach drei
+            Tagen wieder — es eilt nicht, und jede Anfrage kostet den Indexer etwas.
+            Gelöscht wird auf dieser Seite nichts.
+            {% if ausgenommen_zahl > 0 %}
+                <a href="{{ url('/unter-wunsch') }}?ausgenommen=1">{{ ausgenommen_zahl }} ausgenommen</a>
+            {% endif %}
+        {% endif %}
+    </p>
+{% endif %}
+
+{# Drei Abschnitte, in der Reihenfolge, in der man hinsieht: was sich gerade
+   bewegt, was darauf wartet, was vorbei ist. Bei der Aufwertungsansicht bleibt
+   es bei der einen Liste — dort gibt es weder Laufendes noch Verlauf. #}
+{% if not aufwertung and laufend|default([]) is not empty %}
+    <div class="eyebrow" style="margin-top:1.4rem">Läuft gerade
+        <span class="dim" style="text-transform:none;letter-spacing:0">
+            · {{ laufend|length }} {{ laufend|length == 1 ? 'Auftrag' : 'Aufträge' }}</span>
+    </div>
+
+    {% if is_manager %}
+        {# Echte Kästchen. Der Zustandsmarker links sah bisher wie eines aus —
+           ein leerer Rahmen —, war aber nur Anzeige. Wer darauf klickte,
+           bekam nichts, und das ohne Erklärung. #}
+        <div class="auswahlleiste" id="auswahlleiste" hidden>
+            <label class="auswahlleiste__alle">
+                <input type="checkbox" id="auswahlalle" onclick="alleWaehlen(this)">
+                alle erledigten
+            </label>
+            <span class="dim" id="auswahlzahl">0 ausgewählt</span>
+            <button class="btn btn--small btn--danger" id="auswahlweg"
+                    onclick="ausgewaehlteEntfernen(this)" disabled>Ausgewählte entfernen</button>
+        </div>
+    {% endif %}
+
+    <div class="rows rows--bearbeitung">
+        {% for e in laufend %}
+            {% set anteil = e.size > 0 ? ((e.size - e.size_left) / e.size * 100)|round : 0 %}
+            <div class="row">
+                {% if is_manager and e.status in ['failed', 'warning'] %}
+                    <input type="checkbox" class="zeilenwahl" value="{{ e.id }}"
+                           aria-label="Auftrag auswählen" onchange="wahlGezaehlt()">
+                {% else %}
+                    {{ row.mark(e.status in ['failed', 'warning'] ? 'missing' : 'downloading', anteil) }}
+                {% endif %}
+                <div class="row__block">
+                    <span><strong>{{ e.item_title|default(e.title) }}</strong>
+                        {%- if e.episodes %} <span class="sub">{{ e.episodes }}</span>{% endif -%}
+                    </span>
+                    <span class="release">{{ e.title }}</span>
+                    {% if e.status_message %}
+                        <span><span class="chip chip--warn">{{ e.status_message }}</span></span>
+                    {% endif %}
+                    {% if e.status in ['warning', 'failed'] and e.password_source and not (e.status == 'warning' and e.hindernis) %}
+                        <span class="sub">
+                            {%- if e.unpack_password -%}
+                                Kennwort: <code class="release">{{ e.unpack_password }}</code>
+                                ({{ {'nzb': 'aus der NZB-Datei', 'name': 'aus dem Releasenamen',
+                                     'liste': 'aus deiner Liste', 'indexer': 'vom Indexer',
+                                     'kopfzeile': 'aus der Kopfzeile des Indexers',
+                                     'keins': ''}[e.password_source]|default('') }})
+                            {%- else -%}
+                                Kein Kennwort übergeben — weder NZB-Datei noch Name nannte eines.
+                            {%- endif -%}
+                        </span>
+                    {% endif %}
+                </div>
+                <span class="row__meta"></span>
+                <span class="row__size">{{ e.size > 0 ? anteil ~ ' %' }}</span>
+                <span class="row__when dim">{{ e.size > 0 ? e.size|filesize }}</span>
+                <span class="row__state">
+                    <span class="chip{{ e.status in ['failed', 'warning'] ? ' chip--warn' }}">
+                        {%- if e.status == 'warning' and e.hindernis -%}
+                            {{ e.hindernis == 'entpackplatz' ? 'Entpacken wartet' : 'Import wartet' }}
+                        {%- else -%}
+                            {{ {
+                                'queued': 'wartet', 'downloading': 'lädt', 'paused': 'pausiert',
+                                'completed': 'fertig', 'warning': 'Hinweis', 'failed': 'fehlgeschlagen'
+                            }[e.status]|default(e.status) }}
+                        {%- endif -%}
+                    </span>
+                </span>
+                <span class="row__actions">
+                    {% if is_manager %}
+                        <button class="btn btn--small btn--danger" data-id="{{ e.id }}"
+                                onclick="ausWarteschlange(this)">Entfernen</button>
+                    {% endif %}
+                </span>
+            </div>
+        {% endfor %}
+    </div>
+
+    <script src="{{ url('/assets/js/fehlt-auswahl.js') }}?v={{ app_version }}"
+            data-url-warteschlange-aufraeumen="{{ url('/warteschlange-aufraeumen') }}"
+            data-url-warteschlange="{{ url('/warteschlange') }}"></script>
+
+    <div class="eyebrow" style="margin-top:1.8rem">Steht an
+        <span class="dim" style="text-transform:none;letter-spacing:0">
+            · {{ pager.gesamt }} {{ pager.gesamt == 1 ? 'Eintrag' : 'Einträge' }}</span>
+    </div>
+{% endif %}
+
+{# Wer einen Eintrag pausiert, nimmt ihn aus der Suche — und damit aus dieser
+   Liste. Er verschwindet dann vollständig: keine Datei, kein Eintrag, kein
+   Hinweis. Man sieht nur, dass nichts passiert, und findet nirgends heraus
+   warum. #}
+{% if not aufwertung and pausierte_anzahl > 0 and not pausiert %}
+    <div class="note">
+        <strong>{{ pausierte_anzahl }}
+            {{- pausierte_anzahl == 1 ? ' Eintrag ist' : ' Einträge sind' }} pausiert</strong>
+        und
+        {{ pausierte_anzahl == 1 ? 'fehlt' : 'fehlen' }} trotzdem — danach wird nicht gesucht.
+        <a href="{{ url('/fehlt?pausiert=1') }}">Ansehen</a>
+    </div>
+{% endif %}
+
+{% if pausiert|default(false) %}
+    <div class="note note--warn">
+        <strong>Pausierte Einträge.</strong>
+        Sie fehlen im Bestand, werden aber nicht gesucht, solange sie pausiert sind.
+        <a href="{{ url('/fehlt') }}">Zurück zur normalen Liste</a>
+    </div>
+{% endif %}
+
+{# Vorgemerktes aus dem Kalender ist immer künftig. Ohne diesen Hinweis
+   quittiert der Knopf mit einem Haken, und der Titel ist danach auf dieser
+   Seite nirgends zu finden. #}
+{% if not aufwertung and kommende_anzahl|default(0) > 0 and not pausiert and not kommend %}
+    <div class="note">
+        <strong>{{ kommende_anzahl }}
+            {{- kommende_anzahl == 1 ? ' Titel wartet' : ' Titel warten' }} auf den Termin</strong>
+        und {{ kommende_anzahl == 1 ? 'wird' : 'werden' }} erst ab Erscheinen gesucht.
+        <a href="{{ url('/fehlt?kommend=1') }}">Ansehen</a>
+    </div>
+{% endif %}
+
+{# Ein Eintrag ohne eine einzige Folge erzeugt auf dieser Seite keine Zeile:
+   sie rechnet über Einheiten. Bei einer Serie legt die der Metadatenabgleich
+   an — findet der nichts, bleibt der Eintrag ohne. #}
+{% if not aufwertung and ohne_folgen_anzahl|default(0) > 0 and not pausiert and not kommend %}
+    <div class="note note--warn">
+        <strong>{{ ohne_folgen_anzahl }}
+            {{- ohne_folgen_anzahl == 1 ? ' Eintrag hat' : ' Einträge haben' }} keine Folgenliste</strong>
+        und {{ ohne_folgen_anzahl == 1 ? 'wird' : 'werden' }} deshalb nie gesucht.
+        Der Metadatenabgleich hat nichts gefunden.
+        <a href="{{ url('/bestand?type=ohne-folgen') }}">Ansehen</a>
+    </div>
+{% endif %}
+
+{% if kommend|default(false) %}
+    <div class="note note--warn">
+        <strong>Noch nicht erschienen.</strong>
+        Diese Titel sind vorgemerkt. Gesucht wird ab ihrem Termin, vorher gibt es nichts zu holen.
+        <a href="{{ url('/fehlt') }}">Zurück zur normalen Liste</a>
+    </div>
+{% endif %}
+
+{% if units is empty %}
+    <div class="empty">
+        {% if aufwertung %}
+            <strong>Alles hat seine Wunschqualität.</strong>
+            Hier steht, was zwar vorliegt, aber in einer schlechteren Fassung als gewünscht.
+        {% else %}
+            <strong>Nichts in Bearbeitung.</strong>
+            Alles, was überwacht wird und bereits gesendet wurde, liegt vor.
+        {% endif %}
+    </div>
+{% else %}
+<div class="rows rows--bearbeitung">
+    {% for unit in units %}
+        <div class="row">
+            {# Der Balken zeigt den Fortschritt, nicht nur den Zustand: «lädt»
+               allein sagt nichts darüber, ob es zwei Minuten oder zwei Stunden
+               dauert. #}
+            {% set anteil = unit.dl_groesse > 0
+                ? ((unit.dl_groesse - unit.dl_rest) / unit.dl_groesse * 100)|round
+                : 50 %}
+            {{ row.mark(unit.queued > 0 ? 'downloading' : (aufwertung ? 'upgradable' : 'missing'),
+                        unit.queued > 0 ? anteil : 50) }}
+            <a class="row__title" href="{{ url('/eintrag/' ~ unit.item_id) }}">
+                {{ unit.item_title }}
+                {% if unit.season is not null %}
+                    <span class="sub">S{{ '%02d'|format(unit.season) }}E{{ '%02d'|format(unit.episode) }}{% if unit.title %} · {{ unit.title }}{% endif %}</span>
+                {% elseif unit.year %}
+                    <span class="sub">{{ unit.year }}</span>
+                {% endif %}
+            </a>
+            {# Ohne diese Angabe muss man jede Zeile einzeln aufmachen, um zu
+               sehen, was ueberhaupt dasteht — und die Seite lebt davon, dass
+               man auf einen Blick entscheiden kann, ob es reicht. #}
+            {% if aufwertung and unit.vorhanden %}
+                <span class="stufen">
+                    <span class="chip">{{ unit.vorhanden }}</span>
+                    <span class="stufen__pfeil">→</span>
+                    <span class="chip chip--beam">{{ unit.wunsch }}</span>
+                    <span class="stufen__profil">{{ unit.profil }}</span>
+                </span>
+            {% endif %}
+            <span class="row__meta">{{ unit.air_date ? unit.air_date|datum : '' }}</span>
+            {% if unit.queued > 0 %}
+                {# Die Zahlen kommen aus dem Abgleich, der ohnehin jede Minute
+                   läuft — keine zusätzliche Anfrage bei NZBGet. #}
+                <span class="row__size">
+                    {%- if unit.dl_groesse > 0 -%}
+                        {{ anteil }} %
+                    {%- endif -%}
+                </span>
+                <span class="row__when dim">
+                    {%- if unit.dl_groesse > 0 -%}
+                        {{ unit.dl_groesse|filesize }}
+                    {%- endif -%}
+                </span>
+                <span class="row__state">
+                    <span class="chip chip--brass">{{ {
+                        'queued': 'wartet', 'downloading': 'lädt', 'paused': 'pausiert',
+                        'completed': 'fertig', 'warning': 'Hinweis'
+                    }[unit.dl_zustand]|default('lädt') }}</span>
+                </span>
+            {% else %}
+                {# Leere Spalten als Platzhalter: ohne sie beginnen die Knöpfe
+                   bei jeder Zeile woanders, je nachdem ob etwas lädt. #}
+                <span class="row__size"></span>
+                <span class="row__when"></span>
+                <span class="row__state"></span>
+                <span class="row__actions">
+                    {% if pausiert|default(false) %}
+                        {# Auf dieser Liste ist «Fortsetzen» die einzige
+                           sinnvolle Handlung. «Suchen» widerspricht sich
+                           selbst — eine pausierte Folge wird von der
+                           Entscheidung ohnehin abgelehnt —, und «Aufgeben»
+                           wäre ein Druck auf einen Schalter, der längst
+                           umgelegt ist. Beide standen hier und taten nichts. #}
+                        <button class="btn btn--small" data-unit="{{ unit.id }}"
+                                onclick="fortsetzen(this)">Fortsetzen</button>
+                        {# Verwerfen heisst: aus der Auskunft nehmen. Auf der
+                           Platte wird nichts angefasst — und Folgen, zu denen
+                           eine Datei vorliegt, stehen hier ohnehin nicht. #}
+                        <button class="btn btn--small" data-unit="{{ unit.id }}"
+                                data-folge="{{ unit.media_type == 'movie' ? unit.item_title
+                                    : 'S' ~ '%02d'|format(unit.season) ~ 'E' ~ '%02d'|format(unit.episode) }}"
+                                title="Nicht mehr anzeigen. Es wird nichts gelöscht."
+                                onclick="folgeVerwerfen(this)">Verwerfen</button>
+                        {% if unit.media_type != 'movie' and unit.group_id %}
+                            <button class="btn btn--small" data-gruppe="{{ unit.group_id }}"
+                                    data-staffel="{{ unit.season }}" data-titel="{{ unit.item_title }}"
+                                    title="Die ganze Staffel nicht mehr anzeigen. Vorhandene Folgen bleiben."
+                                    onclick="staffelVerwerfen(this)">Staffel verwerfen</button>
+                        {% endif %}
+                    {% else %}
+                        <button class="btn btn--small"
+                                onclick="foyerPost('{{ url('/folge/' ~ unit.id ~ '/suchen') }}').then(r => r && (this.textContent = 'läuft'))">Suchen</button>
+                        <a class="btn btn--small" href="{{ url('/folge/' ~ unit.id ~ '/releases') }}">Auswählen</a>
+                    {% endif %}
+                {# Auf dieser Seite wird nichts geloescht.
+                   Der Eintrag ist versorgt und in Ordnung; das Einzige, was hier
+                   wegkann, ist der Wunsch nach etwas Besserem. Die Knoepfe aus
+                   «In Bearbeitung» — Aufgeben, Löschen, Serie löschen — gehoeren
+                   hierher gerade nicht: dort fehlt eine Datei, und Loeschen ist
+                   die verstaendliche Antwort darauf. Hier waere es die falsche. #}
+                {% if pausiert|default(false) %}
+                    {# nichts weiter: gelöscht wird hier nicht, und alles
+                       andere hat diese Folge schon hinter sich #}
+                {% elseif aufwertung %}
+                    {% if ausgenommen %}
+                        <button class="btn btn--small"
+                                data-titel="{{ unit.item_title }}" data-id="{{ unit.item_id }}"
+                                onclick="wiederAufwerten(this)">Wieder aufwerten</button>
+                    {% else %}
+                        <button class="btn btn--small" title="Diese Fassung behalten und nicht weiter nach einer besseren suchen."
+                                data-unit="{{ unit.id }}"
+                                onclick="nichtAufwerten(this)">Behalten</button>
+                        <button class="btn btn--small"
+                                title="Für den ganzen Eintrag keine bessere Fassung mehr suchen. Es wird nichts gelöscht."
+                                data-titel="{{ unit.item_title }}" data-id="{{ unit.item_id }}"
+                                data-art="{{ unit.media_type }}"
+                                onclick="eintragNichtAufwerten(this)">{{ unit.media_type == 'movie' ? 'Nicht mehr suchen' : 'Ganze Serie behalten' }}</button>
+                    {% endif %}
+                {% else %}
+                    {% if unit.media_type == 'movie' %}
+                        <button class="btn btn--small btn--danger"
+                                data-titel="{{ unit.item_title }}" data-id="{{ unit.item_id }}"
+                                onclick="filmLoeschen(this)">Löschen</button>
+                    {% else %}
+                        <button class="btn btn--small" title="Diese Folge nicht mehr suchen. Die Serie bleibt."
+                                data-unit="{{ unit.id }}"
+                                data-folge="S{{ '%02d'|format(unit.season) }}E{{ '%02d'|format(unit.episode) }}"
+                                onclick="folgeAufgeben(this)">Aufgeben</button>
+                        {# Eine ganze Staffel nicht haben wollen, etwa die Specials
+                           unter Staffel 00: bisher ging das nur ueber den Umweg
+                           Aufgeben, pausierte Eintraege, Staffel verwerfen. #}
+                        {% if unit.group_id %}
+                            <button class="btn btn--small" data-gruppe="{{ unit.group_id }}"
+                                    data-staffel="{{ unit.season }}" data-titel="{{ unit.item_title }}"
+                                    title="Die ganze Staffel nicht mehr anzeigen. Vorhandene Folgen bleiben."
+                                    onclick="staffelVerwerfen(this)">Staffel verwerfen</button>
+                        {% endif %}
+                        <button class="btn btn--small btn--danger"
+                                data-titel="{{ unit.item_title }}" data-id="{{ unit.item_id }}"
+                                onclick="serieLoeschen(this)">Serie löschen</button>
+                    {% endif %}
+                {% endif %}
+                </span>
+            {% endif %}
+            {# Warum es nicht weitergeht. Ohne diese Zeile sagt die Seite
+               nur, DASS etwas fehlt — und man sucht die Antwort im
+               Protokoll, wo sie nach ein paar Stunden herausgerollt ist.
+
+               Als eigene Zeile über die ganze Breite. Bis 0.8.18 stand der
+               Grund im Titel und teilte sich dessen Spalte: neben fünf
+               Knöpfen blieben ihm gut dreihundert Pixel, und aus «nichts
+               gefunden — Indexer A 0, Indexer B 0, Indexer C 0» wurde
+               «nichts gefunden — Indexer A 0, Inde…». Genau der Teil,
+               der sagt, wer nichts hatte, war abgeschnitten. #}
+            {% if unit.queued == 0 %}
+                <span class="row__grund sub--grund">
+                    {%- if not unit.last_search and not unit.last_search_reason -%}
+                        noch nicht gesucht
+                    {%- else -%}
+                    {%- if unit.last_search %}{{ unit.last_search|datum('d.m. H:i') }}: {% endif -%}
+                    {%- if unit.last_search_found > 0 and unit.last_search_reason -%}
+                        {{ unit.last_search_found }} Treffer
+                        {#- «keiner brauchbar» stimmt nur, wenn die Auswahl der
+                            Grund war. Scheiterte der Zugriff, war ja etwas
+                            Brauchbares dabei. -#}
+                        {{- unit.last_search_reason starts with 'gefunden, aber nicht geholt'
+                            ? ' — ' : ', keiner brauchbar — ' }}{{ unit.last_search_reason }}
+                    {%- elseif unit.last_search_reason -%}
+                        {{ unit.last_search_reason }}
+                    {%- elseif unit.last_search_found > 0 -%}
+                        {{ unit.last_search_found }} Treffer
+                    {%- else -%}
+                        nichts gefunden
+                    {%- endif -%}
+                    {%- endif -%}
+                </span>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
+{{ blatt.leiste(pager, blaettern) }}
+
+<script src="{{ url('/assets/js/fehlt-aktionen.js') }}?v={{ app_version }}"
+        data-url-folge="{{ url('/folge/') }}"
+        data-url-eintrag="{{ url('/eintrag/') }}"
+        data-url-staffel="{{ url('/staffel/') }}"></script>
+
+{# Was war. Verkürzt auf sieben Tage und zwölf Zeilen, mit dem Weg zur ganzen
+   Liste: der Verlauf ist ein Nachschlagewerk, kein Arbeitsbereich. #}
+{% if not aufwertung and erledigt|default([]) is not empty %}
+    <div class="eyebrow" style="margin-top:1.8rem">Erledigt
+        <span class="dim" style="text-transform:none;letter-spacing:0">
+            · letzte 7 Tage · <a href="{{ url('/verlauf') }}">alles ansehen</a></span>
+    </div>
+
+    <div class="rows rows--bearbeitung">
+        {% for h in erledigt %}
+            <div class="row">
+                {{ row.mark(h.event_type == 'download_folder_imported' ? 'ok' : 'missing', 100) }}
+                <div class="row__block">
+                    <span><strong>{{ h.item_title }}</strong>
+                        {%- if h.season is not null %}
+                            <span class="sub">S{{ '%02d'|format(h.season) }}E{{ '%02d'|format(h.episode) }}</span>
+                        {% endif -%}
+                    </span>
+                    <span class="release">{{ h.source_title }}</span>
+                </div>
+                <span class="row__meta"></span>
+                <span class="row__size dim">{{ h.quality }}</span>
+                <span class="row__when dim">{{ h.occurred_at|datum('d.m. H:i') }}</span>
+                <span class="row__state">
+                    <span class="chip{{ h.event_type == 'download_folder_imported' ? ' chip--ok' : ' chip--warn' }}">{{ {
+                        'download_folder_imported': 'importiert', 'grabbed': 'geholt',
+                        'download_failed': 'gescheitert'
+                    }[h.event_type]|default(h.event_type) }}</span>
+                </span>
+                <span class="row__actions"></span>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+
+{% if pausiert|default(false) %}
+<script src="{{ url('/assets/js/fehlt-verwerfen.js') }}?v={{ app_version }}"
+        data-url-folge="{{ url('/folge/') }}"></script>
+{% endif %}
+
+{% endblock %}

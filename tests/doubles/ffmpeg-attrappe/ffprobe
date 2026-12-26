@@ -1,0 +1,27 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * ffprobe-Attrappe fuer tests/umwandlung_test.php.
+ *
+ * Die «Videodateien» des Tests enthalten die JSON-Antwort, die ein echtes
+ * ffprobe zu ihnen gaebe. Die Attrappe gibt sie einfach aus.
+ */
+
+$argumente = array_slice($argv, 1);
+
+if (in_array('-version', $argumente, true)) {
+    echo "ffprobe version 8.1-attrappe Copyright (c) 2007-2026 the FFmpeg developers\n";
+    exit(0);
+}
+
+$datei = (string) end($argumente);
+
+if (!is_file($datei)) {
+    fwrite(STDERR, "$datei: No such file or directory\n");
+    exit(1);
+}
+
+echo file_get_contents($datei);

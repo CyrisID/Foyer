@@ -1,0 +1,83 @@
+{% extends 'base.twig' %}
+{% block title %}Anträge – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>{{ mine ? 'Meine Anträge' : 'Anträge' }}</h1>
+    <span class="head__count">{{ requests|length }} {{ requests|length == 1 ? 'Antrag' : 'Anträge' }}</span>
+    <div class="head__tools"><a class="btn btn--small" href="{{ url('/entdecken') }}">Entdecken</a></div>
+</div>
+
+{% set offen = requests|filter(r => r.status == 'pending') %}
+{% set rest  = requests|filter(r => r.status != 'pending') %}
+
+{% if requests is empty %}
+    <div class="empty">
+        <strong>Noch keine Anträge.</strong>
+        Suche unter <a href="{{ url('/entdecken') }}">Entdecken</a> nach einem Film oder einer Serie.
+    </div>
+{% endif %}
+
+{% if offen is not empty %}
+    <div class="eyebrow">Offen</div>
+    <div class="rows">
+    {% for r in offen %}
+        <div class="row">
+            <span class="row__art">
+                {% set bild = {'poster': r.poster_path}|poster('w92') %}
+                {% if not bild %}{% set bild = r.item_images|poster('w92') %}{% endif %}
+                {% if bild %}
+                    <img src="{{ bild }}" alt="" loading="lazy">
+                {% else %}<div></div>{% endif %}
+            </span>
+            <span class="row__title">
+                <span class="mark {{ r.media_type == 'movie' ? 'mark--complete' : 'mark--missing' }}"
+                      title="{{ r.media_type == 'movie' ? 'Film' : 'Serie' }}"></span>
+                {{ r.title }} {% if r.year %}<span class="sub">{{ r.year }}</span>{% endif %}
+                <br><span class="dim" style="font-size:.82rem">{{ r.requester }} · {{ r.requested_at|datum('d.m.Y H:i') }}
+                    {%- if r.auswahl %} · {{ r.auswahl }}{% elseif r.media_type == 'series' %} · alle Staffeln{% endif %}</span>
+            </span>
+            {% if is_manager %}
+                <span class="row__actions">
+                    <button class="btn btn--small"
+                            onclick="foyerPost('{{ url('/antrag/' ~ r.id ~ '/ablehnen') }}').then(() => location.reload())">Ablehnen</button>
+                    <button class="btn btn--small btn--primary"
+                            onclick="foyerPost('{{ url('/antrag/' ~ r.id ~ '/freigeben') }}').then(() => location.reload())">Freigeben</button>
+                </span>
+            {% else %}
+                <span class="chip chip--warn">wartet auf Freigabe</span>
+            {% endif %}
+        </div>
+    {% endfor %}
+    </div>
+{% endif %}
+
+{% if rest is not empty %}
+    <div class="eyebrow">Entschieden</div>
+    <div class="rows">
+    {% for r in rest %}
+        {% set percent = r.total > 0 ? (r.have / r.total * 100)|round : 0 %}
+        <div class="row {{ r.status == 'declined' ? 'row--dim' }}">
+            <span class="mark {{ r.status == 'declined' ? 'mark--missing' : (percent >= 100 ? 'mark--complete' : 'mark--downloading') }}"
+                  style="--fill: {{ percent }}%"></span>
+            <span class="row__title">
+                {% if r.library_id %}<a href="{{ url('/eintrag/' ~ r.library_id) }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}
+                {% if r.year %}<span class="sub">{{ r.year }}</span>{% endif %}
+            </span>
+            <span class="row__meta">
+                {% if r.status == 'declined' %}
+                    abgelehnt{% if r.decline_reason %} · {{ r.decline_reason }}{% endif %}
+                {% elseif r.total > 0 and r.have >= r.total %}
+                    verfügbar
+                {% elseif r.total > 0 %}
+                    freigegeben · {{ r.have }} von {{ r.total }}
+                {% else %}
+                    freigegeben
+                {% endif %}
+            </span>
+            <span class="row__when">{{ r.requested_at|datum('d.m.Y') }}</span>
+        </div>
+    {% endfor %}
+    </div>
+{% endif %}
+{% endblock %}

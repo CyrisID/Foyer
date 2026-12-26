@@ -1,0 +1,29 @@
+{#
+    Vorspann beim Start der installierten App.
+
+    Android zeigt vorher sein eigenes Startbild: Hintergrundfarbe und Symbol aus
+    dem Manifest, fest, ohne Bewegung. Direkt danach schwingen hier die beiden
+    Baender aus dem F ein, und F und Schriftzug erscheinen wie auf der
+    Anmeldeseite; dann blendet die App auf.
+
+    Nur als installierte App, einmal je Sitzung, mit einem Tipp zu
+    ueberspringen und nie bei «Bewegungen reduzieren». Das Markup steht in einer
+    <template>: sonst luede jede Seite die Bilder mit, auch ohne Vorspann.
+    Zum Ansehen im Browser: ?vorspann=1 an die Adresse haengen.
+#}
+<template id="fy-start-vorlage">
+    <div class="start" aria-hidden="true">
+        {% include '_baender.twig' with {zusatz: 'login__baender'} %}
+        <div class="start__marke">
+            <div class="login__logo">
+                <span class="login__hof"></span>
+                <span class="login__f">
+                    <img src="{{ url('/assets/f-mark.webp') }}" alt="">
+                    <img class="login__glanz" src="{{ url('/assets/f-mark.webp') }}" alt="">
+                </span>
+                <span class="login__wort"><img src="{{ url('/assets/logo.webp') }}" alt=""></span>
+            </div>
+        </div>
+    </div>
+</template>
+<script src="{{ url('/assets/js/vorspann.js') }}?v={{ app_version }}"></script>

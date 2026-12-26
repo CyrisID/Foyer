@@ -1,0 +1,56 @@
+{% extends 'handy/base.twig' %}
+{% set seitentitel = 'Mehr' %}
+{% block title %}Mehr – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.9rem">
+
+    <div class="mehrliste">
+        <a href="{{ url('/entdecken') }}">
+            <svg class="ico"><use href="#i-compass"/></svg>Entdecken</a>
+        <a href="{{ url('/antraege') }}">
+            <svg class="ico"><use href="#i-inbox"/></svg>Anträge</a>
+        {# Warteschlange und Verlauf stehen jetzt auf «In Bearbeitung», unten in
+           der Leiste: drei Wege zu einer Geschichte hiessen, zwischen ihnen hin
+           und her zu springen, um sie zu verstehen. Der Verlauf bleibt von dort
+           aus erreichbar, für den Fall, dass man weiter zurück will. #}
+        {# Am Schreibtisch steht das in der Seitenleiste; unten in der Leiste ist
+           kein Platz mehr, also hier. Ohne den Weg dorthin ist die Seite am
+           Telefon schlicht nicht erreichbar. #}
+        {% if is_manager %}
+            <a href="{{ url('/unter-wunsch') }}">
+                <svg class="ico"><use href="#i-arrow-up"/></svg>Unter Wunschqualität</a>
+        {% endif %}
+        {% if is_admin %}
+            <a href="{{ url('/einstellungen/allgemein') }}">
+                <svg class="ico"><use href="#i-tune"/></svg>Einstellungen</a>
+            <a href="{{ url('/system') }}">
+                <svg class="ico"><use href="#i-pulse"/></svg>System</a>
+        {% endif %}
+        {# Für alle: den Code vom Fernseher gibt man meist am Telefon ein. #}
+        <a href="{{ url('/einstellungen/fernseher') }}">
+            <svg class="ico"><use href="#i-tv"/></svg>Fernseher koppeln</a>
+        <a href="{{ url('/ueber') }}">
+            <svg class="ico"><use href="#i-info"/></svg>Über {{ app_name }}</a>
+        {# Ein Formular, kein Verweis: siehe die Seitenleiste in base.twig. #}
+        <form method="post" action="{{ url('/logout') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token }}">
+            <button type="submit"><svg class="ico"><use href="#i-out"/></svg>Abmelden</button>
+        </form>
+    </div>
+
+    {# Wer am Schreibtisch sitzt und trotzdem die Handyansicht bekommt — etwa
+       im schmalen Fenster —, soll umschalten können, ohne die Fensterbreite
+       zu ändern. #}
+    <div class="mehrliste" style="margin-top:1rem">
+        {# «-fest», damit die Wahl haelt: ohne das stellte das Skript in der
+           Handyansicht sie beim naechsten Laden nach der Fensterbreite
+           zurueck. #}
+        <a href="#" onclick="document.cookie='foyer_ansicht=schreibtisch-fest; path=/; max-age=31536000; samesite=Lax';
+                             location.href='{{ url('/') }}'; return false;">
+            <svg class="ico"><use href="#i-grid"/></svg>Zur Schreibtischansicht</a>
+    </div>
+
+    <p class="dim" style="font-size:.72rem;padding:1rem 1rem 0">{{ app_name }} {{ app_version }}</p>
+</div>
+{% endblock %}

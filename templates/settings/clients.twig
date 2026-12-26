@@ -1,0 +1,24 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Download-Clients – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: 'nur Usenet: SABnzbd und NZBGet'} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+
+{% if clients is empty %}
+    <div class="empty"><strong>Noch kein Download-Client.</strong>Ohne ihn kann Foyer gefundene Releases nicht holen.</div>
+{% endif %}
+
+{% for eintrag in clients %}
+    {% set neu = false %}
+    {% include 'settings/_client_form.twig' with {'client': eintrag} %}
+{% endfor %}
+
+<div class="eyebrow">Neuer Download-Client</div>
+{% include 'settings/_client_form.twig' with {'client': null} %}
+
+<script src="{{ url('/assets/js/einstellungen-clients.js') }}?v={{ app_version }}"
+        data-url-einstellungen-client-test="{{ url('/einstellungen/client-test') }}"></script>
+{% endblock %}

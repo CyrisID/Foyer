@@ -1,0 +1,72 @@
+{% extends 'base.twig' %}
+{% block title %}Fernseher – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: 'Foyer auf dem Fernseher'} %}
+
+{% if ok == 'gekoppelt' %}
+    <div class="note note--ok">Gekoppelt. Der Fernseher meldet sich in ein paar Sekunden mit deinem Konto an.</div>
+{% elseif ok == 'getrennt' %}
+    <div class="note note--ok">Getrennt. Der Fernseher zeigt beim nächsten Aufruf wieder einen Code.</div>
+{% endif %}
+{% if fehler == 'unbekannt' %}
+    <div class="note note--err">Diesen Code gibt es nicht, oder er ist abgelaufen. Ein Code gilt zehn Minuten; danach zeigt der Fernseher einen neuen.</div>
+{% elseif fehler == 'form' %}
+    <div class="note note--err">Der Code hat sechs Zeichen, etwa «K7P-4QX».</div>
+{% endif %}
+
+<div class="eyebrow">Fernseher koppeln</div>
+<form method="post" action="{{ url('/einstellungen/fernseher') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    <p class="dim" style="margin-top:0">
+        Die App «Foyer» auf dem Fernseher zeigt einen Code. Gib ihn hier ein; der Fernseher
+        meldet sich danach mit deinem Konto an. Gib deshalb nur Codes von Fernsehern ein, die zu
+        dir gehören. Ein Kennwort kommt dabei nicht auf den Fernseher.
+    </p>
+    <div class="felder">
+        <div class="feld">
+            <label for="f-code">Code vom Fernseher</label>
+            <input class="field" id="f-code" name="code" value="{{ code|default('') }}" placeholder="ABC-DEF"
+                   maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        </div>
+    </div>
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="submit">Koppeln</button>
+    </div>
+</form>
+
+<div class="eyebrow">{{ alle ? 'Gekoppelte Fernseher' : 'Deine Fernseher' }}</div>
+{% if geraete is empty %}
+    <p class="dim">Noch keiner gekoppelt.</p>
+{% else %}
+    <table class="list list--eng">
+        <thead><tr>
+            <th>Gerät</th>
+            {% if alle %}<th>Konto</th>{% endif %}
+            <th>Gekoppelt</th><th>Zuletzt benutzt</th><th>Gilt bis</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for g in geraete %}
+            <tr>
+                <td><strong>{{ g.geraet }}</strong></td>
+                {% if alle %}<td>{{ g.display_name|default(g.username) }}</td>{% endif %}
+                <td class="dim">{{ g.created_at|datum('d.m.Y H:i') }}</td>
+                <td class="dim">{{ g.zuletzt ? g.zuletzt|datum('d.m.Y H:i') : '–' }}</td>
+                <td class="dim">{{ g.expires_at|datum('d.m.Y') }}</td>
+                <td class="list__frei" style="text-align:right">
+                    <form method="post" action="{{ url('/einstellungen/fernseher/trennen') }}" style="display:inline">
+                        <input type="hidden" name="_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="geraet" value="{{ g.kennung }}">
+                        <button class="btn btn--small" type="submit">Trennen</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+<p class="dim">
+    Ein gekoppelter Fernseher bleibt angemeldet, solange er benutzt wird. Nach dreißig Tagen ohne
+    Benutzung, nach einem Kennwortwechsel oder nach «Trennen» zeigt er wieder einen Code.
+</p>
+{% endblock %}

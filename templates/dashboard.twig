@@ -1,0 +1,161 @@
+{% extends 'base.twig' %}
+{% import '_row.twig' as row %}
+{% block title %}Übersicht – {{ app_name }}{% endblock %}
+
+{% block content %}
+
+{% if dienst_still %}
+    <div class="note note--warn">
+        <strong>Der Hintergrunddienst meldet sich seit {{ dienst_still }} nicht.</strong>
+        Solange er steht, ruhen Downloads, Import und Suche.
+        {% if is_admin %}<a class="note__weg" href="{{ url('/system') }}">Zur Systemseite</a>{% endif %}
+    </div>
+{% endif %}
+
+{% if prefs.banner %}
+{% set stunde = "now"|date("G") %}
+
+{# Zwei Zeilen: die erste ruhig, die zweite im Lichtstrahl. Der Kontrast
+   zwischen beiden ist der Reiz, beide farbig wären zu viel. #}
+{# Die Klammer um (movies + series) ist nötig: in Twig bindet ~ stärker als +.
+   Ohne sie würde series erst mit dem Text verkettet und das Ergebnis dann zu
+   movies addiert — heraus kämen eine Warnung und die blosse Zahl ohne Text. #}
+{% set ansage = missing > 0
+    ? { 'ruhig': missing ~ (missing == 1 ? ' Folge wartet noch darauf,' : ' Folgen warten noch darauf,'),
+        'bunt':  'gefunden zu werden.' }
+    : (movies + series == 0
+        ? { 'ruhig': 'Noch ist es leer hier.', 'bunt': 'Fang mit einem Ordner an.' }
+        : { 'ruhig': 'Alles da, nichts fehlt.', 'bunt': (movies + series) ~ ' Titel in der Bibliothek.' }) %}
+
+{# Rechts daneben die beiden Bänder aus dem F des Logos, bewegt. Unter 1100
+   Pixeln fehlt dafür der Platz, dann steht die Ansage allein. #}
+<div class="hero">
+    <div class="hero__text">
+        <div class="hero__lead">
+            {{ stunde < 5 ? 'Gute Nacht' : (stunde < 11 ? 'Guten Morgen' : (stunde < 18 ? 'Guten Tag' : 'Guten Abend')) }},
+            {{ user.display_name|default(user.username) }}
+        </div>
+        <p class="hero__line">{{ ansage.ruhig }}</p>
+        <p class="hero__line hero__line--beam">{{ ansage.bunt }}</p>
+    </div>
+    {% include '_baender.twig' with {zusatz: 'hero__baender'} %}
+</div>
+{% endif %}
+
+{# Die Zahlen zählen beim Laden hoch. Im Markup steht der fertige Wert:
+   ohne Skript oder mit reduzierter Bewegung bleibt er einfach stehen. #}
+<div class="tiles">
+    <div class="tile">
+        <div class="tile__label">Filme</div>
+        <div class="tile__value" data-zaehlen>{{ movies }}</div>
+    </div>
+    <div class="tile">
+        <div class="tile__label">Serien</div>
+        <div class="tile__value" data-zaehlen>{{ series }}</div>
+    </div>
+    <div class="tile">
+        <div class="tile__label">In Bearbeitung</div>
+        <div class="tile__value {{ missing > 0 ? 'tile__value--beam' }}" data-zaehlen>{{ missing >= zaehlgrenze ? missing ~ '+' : missing }}</div>
+        <div class="tile__foot">{{ missing > 0 ? 'überwacht und gesendet' : 'vollständig' }}</div>
+    </div>
+    <div class="tile">
+        <div class="tile__label">Belegt</div>
+        <div class="tile__value">{{ size|filesize }}</div>
+    </div>
+    {% if is_manager %}
+    <div class="tile">
+        <div class="tile__label">Anträge</div>
+        <div class="tile__value {{ pending > 0 ? 'tile__value--beam' }}" data-zaehlen>{{ pending }}</div>
+        <div class="tile__foot">{{ pending > 0 ? 'warten auf Freigabe' : 'nichts offen' }}</div>
+    </div>
+    {% endif %}
+</div>
+
+{% if is_manager %}
+<div class="filters filters--aufgaben">
+    <button class="btn btn--small" onclick="foyerPost('{{ url('/aufgabe/RssSync') }}').then(r => r && (this.textContent = 'läuft'))">RSS abrufen</button>
+    <button class="btn btn--small" onclick="foyerPost('{{ url('/aufgabe/ScanLibrary') }}').then(r => r && (this.textContent = 'läuft'))">Ordner einlesen</button>
+    <button class="btn btn--small" onclick="foyerPost('{{ url('/aufgabe/SearchWanted') }}').then(r => r && (this.textContent = 'läuft'))">Fehlendes suchen</button>
+</div>
+{% endif %}
+
+{# Was gerade läuft, füllt das Skript unten. Die Daten kommen aus derselben
+   Abfrage wie die Pille in der Kopfleiste (base.twig), nur öfter. #}
+{# Nur fuer Verwalter: die Abfrage dahinter liefert Antragstellern nichts,
+   und «Nichts unterwegs» waere dann gelogen. #}
+{% if is_manager %}
+<div id="aktivitaet">
+    <div data-hintergrund hidden>
+        <div class="eyebrow">Läuft im Hintergrund</div>
+        <div class="rows" data-liste="auftraege"></div>
+    </div>
+
+    <div class="eyebrow">Läuft gerade</div>
+    <div class="empty" data-leer><strong>Nichts unterwegs.</strong>Neue Downloads erscheinen hier von selbst.</div>
+    <div class="rows" data-liste="downloads" hidden></div>
+</div>
+{% endif %}
+
+{# Bis 0.8.40 «Heute im Programm»: nur gestern bis morgen, und deshalb
+   fast immer leer. Jetzt alles Vorgemerkte ab heute, je Titel eine Kachel
+   mit Poster wie unter «Zuletzt hinzugekommen»: darunter der Termin, bei
+   einer Serie dazu ihre nächste Folge. #}
+<div class="eyebrow">Demnächst im Programm</div>
+{% if vorgemerkt is empty %}
+    <div class="empty"><strong>Nichts vorgemerkt.</strong>Im Kalender lassen sich kommende Filme und Serien vormerken.</div>
+{% else %}
+    <div class="strip">
+    {% for unit in vorgemerkt %}
+        <a class="card" href="{{ url('/eintrag/' ~ unit.item_id) }}">
+            <div class="card__art">
+                {% set poster = unit.images|poster('w185') %}
+                <div class="card__empty">{{ unit.item_title }}</div>
+                    {% if poster %}<img src="{{ poster }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+            </div>
+            <div class="card__title">{{ unit.item_title }}</div>
+            <div class="card__sub">{{ unit.air_date|datum }}</div>
+            {% if unit.season is not null %}
+                <div class="card__sub">S{{ '%02d'|format(unit.season) }}E{{ '%02d'|format(unit.episode) }}</div>
+            {% endif %}
+        </a>
+    {% endfor %}
+    </div>
+{% endif %}
+
+<div class="eyebrow">Zuletzt hinzugekommen</div>
+{% if recent is empty %}
+    <div class="empty"><strong>Noch keine Filme und Serien.</strong>Lies einen Ordner ein oder stelle einen Antrag.</div>
+{% else %}
+    <div class="strip">
+    {% for file in recent %}
+        <a class="card" href="{{ url('/eintrag/' ~ file.id) }}">
+            <div class="card__art">
+                {% set poster = file.images|poster('w185') %}
+                <div class="card__empty">{{ file.title }}</div>
+                    {% if poster %}<img src="{{ poster }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+            </div>
+            <div class="card__title">{{ file.title }}</div>
+            {# Bei einer Serie steht die Zahl der Folgen, nicht eine einzelne
+               Nummer: die Kachel fasst sie ja zusammen. #}
+            <div class="card__sub">
+                {%- if file.folgen is defined -%}
+                    {{ file.folgen }} {{ file.folgen == 1 ? 'Folge' : 'Folgen' }}
+                {%- else -%}
+                    {{ file.episode|default(file.year|default('')) }}
+                {%- endif -%}
+            </div>
+        </a>
+    {% endfor %}
+    </div>
+{% endif %}
+
+{# Der Nachweis gehört auch auf die Seite, die man zuerst sieht. Die
+   Versionszeile in der Seitenleiste findet, wer sucht; hier stolpert man
+   darüber, und genau das verlangt TMDB mit «prominently». #}
+<div class="uebersicht__fuss">
+    <a href="{{ url('/ueber') }}">Über {{ app_name }}</a>
+    <span class="dim">Metadaten von TMDB, OMDb und Plex — die Nachweise stehen dort.</span>
+</div>
+
+<script src="{{ url('/assets/js/uebersicht.js') }}?v={{ app_version }}"></script>
+{% endblock %}

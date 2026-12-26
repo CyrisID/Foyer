@@ -1,0 +1,117 @@
+{% extends 'base.twig' %}
+{% import '_pager.twig' as blatt %}
+{% block title %}Filme &amp; Serien – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Filme &amp; Serien</h1>
+    <span class="head__count">{{ pager.gesamt }} {{ pager.gesamt == 1 ? 'Eintrag' : 'Einträge' }}</span>
+</div>
+
+{% set base = '?type=' ~ type|url_encode ~ (search ? '&q=' ~ search|url_encode : '') ~ '&sort=' ~ sort|url_encode %}
+
+<form class="filters" method="get" action="{{ url('/bestand') }}">
+    <input type="hidden" name="view" value="{{ view }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <div class="toggle">
+        <a href="{{ url('/bestand?view=' ~ view) }}"              aria-current="{{ type == 'all'    ? 'true' : 'false' }}">Alles</a>
+        <a href="{{ url('/bestand?type=movie&view=' ~ view) }}"    aria-current="{{ type == 'movie'  ? 'true' : 'false' }}">Filme</a>
+        <a href="{{ url('/bestand?type=series&view=' ~ view) }}"   aria-current="{{ type == 'series' ? 'true' : 'false' }}">Serien</a>
+        <a href="{{ url('/bestand?type=offen&view=' ~ view) }}"    aria-current="{{ type == 'offen'  ? 'true' : 'false' }}">ohne Zuordnung</a>
+        <a href="{{ url('/bestand?type=ohne-folgen&view=' ~ view) }}" aria-current="{{ type == 'ohne-folgen' ? 'true' : 'false' }}">ohne Folgenliste</a>
+        <a href="{{ url('/bestand?type=zulauf&view=' ~ view) }}"   aria-current="{{ type == 'zulauf' ? 'true' : 'false' }}">im Zulauf</a>
+    </div>
+    <input class="field" type="search" name="q" value="{{ search }}" placeholder="Titel suchen" aria-label="Titel suchen">
+    <button class="btn" type="submit">Suchen</button>
+
+    <select class="field" name="sort" onchange="this.form.submit()" aria-label="Sortierung">
+        <option value="title"   {{ sort == 'title'   ? 'selected' }}>Nach Titel</option>
+        <option value="added"   {{ sort == 'added'   ? 'selected' }}>Zuletzt hinzugefügt</option>
+        <option value="size"    {{ sort == 'size'    ? 'selected' }}>Nach Größe</option>
+        <option value="missing" {{ sort == 'missing' ? 'selected' }}>Nach Fehlbestand</option>
+    </select>
+
+    <div class="toggle" style="margin-left:auto">
+        <a href="{{ url('/bestand') ~ base ~ '&view=list' }}"   aria-current="{{ view == 'list'   ? 'true' : 'false' }}">Liste</a>
+        <a href="{{ url('/bestand') ~ base ~ '&view=poster' }}" aria-current="{{ view == 'poster' ? 'true' : 'false' }}">Poster</a>
+    </div>
+</form>
+
+{% if items is empty %}
+    <div class="empty">
+        <strong>Hier ist noch nichts.</strong>
+        Lies einen Ordner ein oder suche unter <a href="{{ url('/entdecken') }}">Entdecken</a> nach einem Titel.
+    </div>
+
+{% elseif view == 'poster' %}
+    <div class="grid">
+    {% for item in items %}
+        {% set done = item.unit_count > 0 and item.have_count >= item.unit_count %}
+        <a class="card" href="{{ url('/eintrag/' ~ item.id) }}">
+            <div class="card__art">
+                {% set poster = item.images|poster('w342') %}
+                <div class="card__empty">{{ item.title }}</div>
+                    {% if poster %}<img src="{{ poster }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+                <span class="card__badge">{{ item.media_type == 'movie' ? 'Film' : 'Serie' }}</span>
+                {% if item.unit_count > 0 %}
+                    <div class="card__bar {{ done ? 'card__bar--done' }}">
+                        <span style="width: {{ (item.have_count / item.unit_count * 100)|round }}%"></span>
+                    </div>
+                {% endif %}
+            </div>
+            <div class="card__title">{{ item.title }}</div>
+            <div class="card__sub">
+                {% set teile = [] %}
+                {% if item.year %}{% set teile = teile|merge([item.year]) %}{% endif %}
+                {% if item.media_type == 'series' %}{% set teile = teile|merge([item.have_count ~ '/' ~ item.unit_count]) %}{% endif %}
+                {% if not item.monitored %}{% set teile = teile|merge(['pausiert']) %}{% endif %}
+                {{ teile|join(' · ') }}
+            </div>
+        </a>
+    {% endfor %}
+    </div>
+
+{% else %}
+    <table class="list list--eng">
+        <thead>
+        <tr>
+            <th>Titel</th>
+            <th>Profil</th>
+            <th class="list__num">Vorhanden</th>
+            <th class="list__num">Belegt</th>
+            <th>Zustand</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for item in items %}
+            {% set done = item.unit_count > 0 and item.have_count >= item.unit_count %}
+            <tr>
+                <td>
+                    <span class="mark {{ done ? 'mark--complete' : 'mark--missing' }}"
+                          title="{{ done ? 'vollständig' : 'unvollständig' }}"></span>
+                    <a href="{{ url('/eintrag/' ~ item.id) }}">{{ item.title }}</a>
+                    {% if item.year %}<span class="dim"> {{ item.year }}</span>{% endif %}
+                    <span class="dim"> · {{ item.media_type == 'movie' ? 'Film' : 'Serie' }}</span>
+                </td>
+                <td><span class="chip">{{ item.profile }}</span></td>
+                <td class="list__num">{{ item.have_count }} / {{ item.unit_count }}</td>
+                <td class="list__num">{{ item.size_on_disk|filesize }}</td>
+                <td>
+                    {% if not item.monitored %}
+                        <span class="chip">pausiert</span>
+                    {% elseif done %}
+                        <span class="chip chip--ok">vollständig</span>
+                    {% else %}
+                        <span class="chip chip--warn">{{ item.unit_count - item.have_count }} fehlen</span>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+{# url_encode: ein Suchbegriff mit «&», «#», «+» oder «%» zerbrach sonst
+   die Links zum Blaettern und Umschalten. #}
+{{ blatt.leiste(pager, url('/bestand') ~ '?type=' ~ type|url_encode ~ '&view=' ~ view|url_encode ~ '&sort=' ~ sort|url_encode ~ (search ? '&q=' ~ search|url_encode : '') ~ '&') }}
+
+{% endblock %}

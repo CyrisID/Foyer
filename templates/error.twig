@@ -1,0 +1,10 @@
+{% extends user is defined and user ? 'base.twig' : 'bare.twig' %}
+{% block title %}{{ code }} – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head"><h1>{{ code }}</h1></div>
+<div class="empty">
+    <strong>{{ message }}</strong>
+    <a href="{{ url('/') }}">Zurück zur Übersicht</a>
+</div>
+{% endblock %}

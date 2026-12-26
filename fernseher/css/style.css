@@ -1,0 +1,67 @@
+/*
+ * Die App auf dem Fernseher: Startbild, Adresse, Beenden.
+ *
+ * Eine eigene Datei, nicht eingebettet in index.html: mit allow-navigation in
+ * der config.xml sperrt Tizen eingebettete Stile und Skripte, solange keine
+ * eigene Richtlinie sie erlaubt. Dateien der App gelten immer.
+ */
+html, body { margin: 0; height: 100%; }
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 0%, #141a2c 0%, #07080d 60%);
+    color: #e9edf4;
+    font-family: sans-serif;
+    font-size: 30px;
+    overflow: hidden;
+}
+.buehne { width: 1100px; text-align: center; }
+.marke { width: 220px; height: auto; margin-bottom: 24px; border-radius: 36px; }
+h1 { margin: 0 0 18px; font-size: 56px; font-weight: 700; color: #ffffff; }
+p { margin: 0 0 28px; color: #a7b1c0; line-height: 1.45; }
+.warten::after {
+    content: '';
+    display: inline-block;
+    width: 26px;
+    height: 26px;
+    margin-left: 18px;
+    vertical-align: -4px;
+    border: 4px solid rgba(255, 255, 255, .2);
+    border-top-color: #19f5fd;
+    border-radius: 50%;
+    animation: drehen 1s linear infinite;
+}
+@keyframes drehen { to { transform: rotate(360deg); } }
+.hinweis { color: #ffd27a; min-height: 1em; }
+input {
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 34px;
+    padding: 20px 28px;
+    border: 2px solid rgba(255, 255, 255, .14);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .05);
+    color: #ffffff;
+    font: inherit;
+    font-size: 34px;
+    outline: none;
+}
+input:focus { border-color: #19f5fd; box-shadow: 0 0 0 6px rgba(25, 245, 253, .25); }
+.knoepfe { display: flex; justify-content: center; }
+/* Abstand ueber margin: gap fuer flex kennt Chromium 47 (Tizen 3.0) nicht. */
+.knoepfe button + button { margin-left: 22px; }
+button {
+    padding: 16px 40px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .1);
+    color: #e9edf4;
+    font: inherit;
+    font-size: 30px;
+    font-weight: 600;
+    outline: none;
+    transition: transform .15s ease;
+}
+button:focus { background: #ffffff; color: #07080d; transform: scale(1.06); box-shadow: 0 0 0 6px rgba(25, 245, 253, .45); }
+[hidden] { display: none !important; }

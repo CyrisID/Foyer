@@ -1,0 +1,11 @@
+-- Filmtermine noch einmal pruefen.
+--
+-- 034 hat die Aufgabe UpcomingReleases gleich nach dem Update auf 0.8.7
+-- faellig gemacht. Sie lief aber in einem Worker, der Klassen von vor dem
+-- Update im Speicher hatte: die neue Aufgabe rief TmdbClient::termine(), der
+-- geladene TmdbClient kannte sie nicht. Kein Termin wurde geprueft, «Shutter
+-- Island» blieb im Kalender. Seit 0.8.8 nimmt der Worker keinen Auftrag mehr
+-- an, solange auf der Platte eine andere Fassung liegt als die geladene.
+--
+-- Wiederholbar: setzt nur einen Zeitstempel zurueck.
+UPDATE scheduled_task SET last_run = NULL WHERE name = 'UpcomingReleases';

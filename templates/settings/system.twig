@@ -1,0 +1,456 @@
+{% extends 'base.twig' %}
+{% block title %}System – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>System</h1>
+    <span class="head__count">{{ umgebung.worker }}</span>
+</div>
+
+{% if update %}
+    <div class="note">
+        Es steht ein Update an: eingetragen ist {{ programm.installiert }}, das Programm meldet
+        {{ programm.paket }}{{ schema_offen ? ', das Schema steht auf ' ~ schema.installiert ~ ' statt ' ~ schema.paket }}.
+        {% if schema_offen %}
+            Die Migrationen sind noch nicht gelaufen.
+        {% else %}
+            Das Schema ist aktuell — es fehlt nur der Eintrag der Programmversion.
+        {% endif %}
+        <button class="btn btn--small" type="button" onclick="schemaNachziehen(this)">Datenbank nachziehen</button>
+    </div>
+{% endif %}
+
+<div class="eyebrow">Paket einspielen</div>
+<div class="tafel tafel--breit">
+    {% set fehlend = paketupdate|filter(v => not v.erfuellt) %}
+    <p style="margin-top:0">
+        Eine ZIP-Datei auswählen und einspielen. Foyer sichert vorher Datenbank und Programmstand,
+        tauscht dann die Dateien und zieht die Datenbank nach.
+        <strong>config/config.php</strong>, der Ordner <strong>var</strong> mit Protokoll und
+        Sicherungen sowie <strong>tools/ffprobe.exe</strong> bleiben unangetastet.
+    </p>
+
+    {% if fehlend is not empty %}
+        <div class="note note--err">
+            <strong>So geht es nicht:</strong>
+            <ul style="margin:.4rem 0 0 1rem">
+                {% for v in fehlend %}<li>{{ v.name }} — {{ v.rat }}</li>{% endfor %}
+            </ul>
+        </div>
+    {% else %}
+        <p class="dim" style="font-size:.82rem">
+            Halte vorher den Worker-Dienst an. Läuft er weiter, kann er eine Programmdatei
+            festhalten; Foyer bricht dann ab, bevor etwas getauscht ist.
+            PHP nimmt hier höchstens {{ hoechstgroesse|filesize }} entgegen
+            (upload_max_filesize und post_max_size in der php.ini).
+            {% if dienstkonto %}Foyer läuft als <code class="release">{{ dienstkonto }}</code>.{% endif %}
+        </p>
+        <div class="felder">
+            <div class="feld" style="flex:1">
+                <label for="paket">Paketdatei</label>
+                <input class="field" type="file" id="paket" name="paket" accept=".zip,application/zip">
+            </div>
+            <div class="feld" style="align-self:end">
+                <button class="btn btn--primary" type="button" onclick="paketEinspielen(this)">Einspielen</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if zuletzt_eingespielt %}
+        <p class="dim" style="font-size:.82rem;margin-bottom:0">Zuletzt eingespielt: {{ zuletzt_eingespielt }}</p>
+    {% endif %}
+
+    <div id="updateprotokoll" class="rows rows--protokoll" style="display:none;margin-top:.8rem"></div>
+
+    {% if updatebericht %}
+        <details style="margin-top:.9rem">
+            <summary style="cursor:pointer">Bericht des letzten Updates</summary>
+            <textarea id="berichttext" class="field bericht" readonly rows="12"
+                      aria-label="Bericht des letzten Updates"
+                      style="margin-top:.5rem">{{ updatebericht }}</textarea>
+            <div class="tafel__zeile">
+                <button class="btn btn--small" type="button" onclick="berichtKopieren(this)">Kopieren</button>
+            </div>
+        </details>
+    {% endif %}
+</div>
+
+<div class="tiles">
+    <div class="tile">
+        <div class="tile__label">Programm</div>
+        <div class="tile__value">{{ programm.paket }}</div>
+        <div class="tile__foot">{{ programm.installiert == programm.paket ? 'aktuell' : 'eingetragen: ' ~ programm.installiert }}</div>
+    </div>
+    <div class="tile">
+        <div class="tile__label">Schema</div>
+        <div class="tile__value {{ schema.installiert < schema.paket ? 'tile__value--beam' }}">{{ schema.installiert }}</div>
+        <div class="tile__foot">{{ schema.installiert < schema.paket ? 'im Paket: ' ~ schema.paket : 'aktuell' }}</div>
+    </div>
+    <div class="tile">
+        <div class="tile__label">PHP</div>
+        <div class="tile__value" style="font-size:1.4rem">{{ umgebung.php }}</div>
+    </div>
+    <div class="tile">
+        <div class="tile__label">Datenbank</div>
+        <div class="tile__value" style="font-size:1.4rem">{{ umgebung.datenbank|slice(0, 12) }}</div>
+    </div>
+</div>
+
+{% if zustand is not empty %}
+    <div class="eyebrow">Zustand</div>
+    <div class="rows">
+    {% for pruefung in zustand %}
+        <div class="row">
+            <span class="mark {{ pruefung.level == 'ok' ? 'mark--complete' : (pruefung.level == 'error' ? 'mark--missing' : 'mark--upgradable') }}"></span>
+            <span class="row__title">{{ pruefung.message }}</span>
+            <span class="row__meta">{{ pruefung.source|split('_')|first }}</span>
+            <span class="row__when">{{ pruefung.checked_at|datum('d.m. H:i') }}</span>
+        </div>
+    {% endfor %}
+    </div>
+{% endif %}
+
+{% set laufende = laufend|map(c => c.name) %}
+{% for gruppe in gruppen %}
+    <div class="eyebrow">{{ gruppe.titel }}</div>
+    <p class="dim" style="font-size:.8rem;margin:-.2rem 0 .55rem">{{ gruppe.erklaerung }}</p>
+    <div class="auftraege">
+        {% for k in gruppe.kacheln %}
+            <div class="auftrag{{ k.name in laufende ? ' auftrag--laeuft' }}">
+                <div class="auftrag__kopf">
+                    <span class="auftrag__titel">{{ k.titel }}</span>
+                    <span class="auftrag__takt{{ k.takt is null ? ' auftrag__takt--hand' }}">
+                        {%- if k.takt is null %}von Hand
+                        {%- elseif k.takt < 60 %}{{ k.takt }} min
+                        {%- else %}{{ (k.takt // 60) }} h{% endif -%}
+                    </span>
+                </div>
+                <div class="auftrag__name release">{{ k.name }}</div>
+                <div class="auftrag__fuss">
+                    <span class="auftrag__zeit">
+                        {{- k.zuletzt ? k.zuletzt|datum('d.m. H:i') : 'noch nie' -}}
+                        {{ k.dauer ? ' · ' ~ k.dauer ~ ' ms' }}
+                    </span>
+                    {% if k.name in laufende %}
+                        <span class="chip chip--beam">läuft</span>
+                    {% elseif spaeter[k.name] is defined %}
+                        {# Fuer spaeter eingereiht, etwa eine Suche, die wartet,
+                           bis ein ausgesetzter Indexer wieder bereitsteht. #}
+                        <span class="chip" title="Eingereiht für später">ab {{ spaeter[k.name] }}</span>
+                    {% elseif k.name not in vorhanden %}
+                        <span class="chip">noch nicht gebaut</span>
+                    {% else %}
+                        <button class="btn btn--small" type="button"
+                                onclick="starte(this, '{{ url('/aufgabe/' ~ k.name) }}')">Jetzt ausführen</button>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% endfor %}
+
+{# Dolby Vision 5 umwandeln und überzählige Spuren entfernen: eine Reihe,
+   ein Läufer. Die Prüfung von ffmpeg steht dabei, weil sie im Dienst läuft:
+   ob Vulkan und NVENC dort gehen, zeigt nur diese Seite. Was gerade
+   rechnet, steht offen; die übrigen Aufträge sind eingeklappt. #}
+{% set uw = umwandlung %}
+<div class="eyebrow">Umwandeln und aufräumen</div>
+{% if not uw.aktiv and not uw.spuren and uw.auftraege is not empty %}
+<p class="dim" style="font-size:.8rem;margin:-.2rem 0 .55rem">
+    <span class="chip">ausgeschaltet</span>
+    Foyer wandelt nichts Neues um und räumt nichts auf{{ uw.zahlen.wartet|default(0) ? ', ' ~ uw.zahlen.wartet ~ (uw.zahlen.wartet == 1 ? ' Datei wartet' : ' Dateien warten') }}.
+    Einschalten unter <a href="{{ url('/einstellungen/umwandlung') }}">Einstellungen, Umwandlung</a>.
+</p>
+{% endif %}
+<p class="dim" style="font-size:.8rem;margin:-.2rem 0 .55rem">
+    {% if uw.pruefung %}
+        <span class="chip {{ uw.pruefung.ok ? 'chip--ok' : 'chip--err' }}">{{ uw.pruefung.ok ? 'bereit' : 'geht so nicht' }}</span>
+        {{ uw.pruefung.meldung }}
+        {%- if uw.pruefung.version %} ffmpeg {{ uw.pruefung.version }}.{% endif %}
+        Geprüft {{ uw.pruefung.zeit|datum('d.m. H:i') }}.
+    {% else %}
+        ffmpeg ist noch nicht geprüft; das geschieht, sobald eine Datei mit Dolby Vision 5 wartet.
+    {% endif %}
+    <button class="btn btn--small" type="button" onclick="umwandlungPruefen(this)">Jetzt prüfen</button>
+</p>
+
+{% set aktiv = uw.auftraege|filter(a => a.status in ['laeuft', 'tausch']) %}
+{% if aktiv is not empty %}
+<div class="rows">
+    {% for a in aktiv %}
+        <div class="row"{% if a.status == 'laeuft' %} data-umwandlung-laeuft="{{ a.id }}"{% endif %}>
+            <span class="mark mark--downloading" style="--fill: {{ ((a.anteil ?? 0) * 100)|round }}%"></span>
+            <span class="row__title">
+                <a href="{{ url('/eintrag/' ~ a.item_id) }}">{{ a.title|default('(Eintrag gelöscht)') }}</a>
+                <span class="sub" data-umwandlung-text>{{ a.status == 'laeuft' ? a.fortschritt : a.meldung }}</span>
+            </span>
+            {% if a.status == 'laeuft' %}
+                <span class="row__balken"><span class="bar bar--live"><span data-umwandlung-balken
+                    style="width: {{ ((a.anteil ?? 0) * 100)|round(1) }}%"></span></span></span>
+                <span class="row__actions">
+                    <button class="btn btn--small" type="button" onclick="umwandlungAbbrechen(this, {{ a.id }})">Abbrechen</button>
+                </span>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% set uebrige = uw.auftraege|filter(a => a.status not in ['laeuft', 'tausch']) %}
+{% if uebrige is not empty %}
+<details class="protokoll">
+    <summary>
+        <span class="protokoll__pfeil">&#9654;</span>
+        <span>{{ uebrige|length }} {{ uebrige|length == 1 ? 'Auftrag' : 'Aufträge' }}</span>
+        {% if uw.zahlen.wartet|default(0) %}<span class="chip">{{ uw.zahlen.wartet }} {{ uw.zahlen.wartet == 1 ? 'wartet' : 'warten' }}</span>{% endif %}
+        {% if uw.zahlen.fehler|default(0) %}<span class="chip chip--err">{{ uw.zahlen.fehler }} gescheitert</span>{% endif %}
+        {% if uw.zahlen.fertig|default(0) %}<span class="dim">{{ uw.zahlen.fertig }} erledigt</span>{% endif %}
+    </summary>
+    <div class="rows">
+        {% for a in uebrige %}
+            <div class="row">
+                <span class="mark mark--{{ {'fertig': 'complete', 'fehler': 'missing', 'abgebrochen': 'missing'}[a.status]|default('unaired') }}"></span>
+                <div class="row__block">
+                    <span><strong>{{ a.title|default('(Eintrag gelöscht)') }}</strong>{% if a.year %} ({{ a.year }}){% endif %}</span>
+                    <span class="release">{{ a.relative_path|default(a.datei) }}</span>
+                    <span class="sub"{% if a.meldung %} title="{{ a.meldung }}"{% endif %}>
+                        {%- if a.status == 'fertig' -%}
+                            {% if a.art == 'spuren' -%}
+                                Aufgeräumt, ohne {{ a.entfernt }},
+                            {%- else -%}
+                                Umgewandelt{{ a.encoder ? ' mit ' ~ (a.encoder == 'nvenc' ? 'NVENC' : 'x265') }}{{ a.entfernt ? ', ohne ' ~ a.entfernt }},
+                            {%- endif %}
+                            {{ a.groesse_vorher|filesize }} → {{ a.groesse_nachher|filesize }}.
+                            {{ a.original_geloescht ? 'Original gelöscht.' : 'Original aufbewahrt bis ' ~ a.original_bis|datum('d.m.Y') ~ '.' }}
+                        {%- elseif a.status == 'wartet' -%}
+                            {{ a.art == 'spuren' ? 'Wartet aufs Aufräumen' : 'Wartet aufs Umwandeln' }}{{ a.meldung ? ': ' ~ a.meldung }}
+                        {%- elseif a.status == 'fehler' -%}
+                            Gescheitert: {{ a.meldung }}
+                        {%- else -%}
+                            {{ a.meldung|default(a.status == 'abgebrochen' ? 'Abgebrochen.' : 'Entfallen.') }}
+                        {%- endif -%}
+                    </span>
+                </div>
+                <span class="row__when dim">{{ (a.finished_at ?? a.created_at)|datum('d.m. H:i') }}</span>
+                <span class="row__actions">
+                    {% if a.status == 'wartet' %}
+                        <button class="btn btn--small" type="button" onclick="umwandlungAbbrechen(this, {{ a.id }})">{{ a.art == 'spuren' ? 'Nicht aufräumen' : 'Nicht umwandeln' }}</button>
+                    {% elseif a.status in ['fehler', 'abgebrochen'] %}
+                        <button class="btn btn--small" type="button" onclick="umwandlungWiederholen(this, {{ a.id }})">Erneut versuchen</button>
+                    {% endif %}
+                </span>
+            </div>
+        {% endfor %}
+    </div>
+</details>
+{% endif %}
+
+{% if uw.auftraege is empty %}
+    <div class="empty">
+        {% if uw.aktiv or uw.spuren %}
+            <strong>Nichts zu tun.</strong>
+            Foyer liest jede importierte Datei.
+            {% if uw.aktiv %}Findet es Dolby Vision 5, wandelt es sie nach HDR10 um.{% endif %}
+            {% if uw.spuren %}Hat sie Ton oder Untertitel in anderen Sprachen als denen des Profils und der
+            Originalsprache, entfernt es sie ohne Neukodieren.{% endif %}
+            Das Original hebt es {{ aufbewahren }} Tage auf.
+        {% else %}
+            <strong>Ausgeschaltet.</strong>
+            Kann dein Fernseher kein Dolby Vision, schalte die Umwandlung unter
+            <a href="{{ url('/einstellungen/umwandlung') }}">Einstellungen, Umwandlung</a> ein. Foyer wandelt
+            dann jede Datei mit Profil 5 nach HDR10 um und hebt das Original {{ aufbewahren }} Tage auf.
+        {% endif %}
+    </div>
+{% endif %}
+
+{# Zuletzt gelaufen, Gesperrte Releases und Sicherungen sind eingeklappt wie
+   das Protokoll: die Seite wird kürzer, und was darin steckt, sagt die
+   Überschrift — Anzahl, ob etwas schiefging, wann zuletzt. #}
+<div class="eyebrow">Zuletzt gelaufen</div>
+{% if zuletzt is empty %}
+    <div class="empty"><strong>Noch nichts gelaufen.</strong>Läuft der Worker-Dienst?</div>
+{% else %}
+{% set fehlgeschlagen = zuletzt|filter(a => a.status == 'failed')|length %}
+{% set abgebrochen = zuletzt|filter(a => a.status == 'aborted')|length %}
+<details class="protokoll">
+    <summary>
+        <span class="protokoll__pfeil">&#9654;</span>
+        <span>{{ zuletzt|length }} {{ zuletzt|length == 1 ? 'Auftrag' : 'Aufträge' }}</span>
+        {% if fehlgeschlagen %}<span class="chip chip--err">{{ fehlgeschlagen }} fehlgeschlagen</span>{% endif %}
+        {% if abgebrochen %}<span class="chip chip--warn">{{ abgebrochen }} abgebrochen</span>{% endif %}
+        {% if not fehlgeschlagen and not abgebrochen %}<span class="dim">alle fertig</span>{% endif %}
+        <span class="dim protokoll__letzte">zuletzt {{ zuletzt|first.ended_at|datum('d.m. H:i') }}</span>
+    </summary>
+<div class="rows">
+    {% for auftrag in zuletzt %}
+        <div class="row">
+            <span class="mark {{ auftrag.status == 'completed' ? 'mark--complete' : 'mark--missing' }}"></span>
+            <span class="row__title">
+                {{ auftrag.name }}
+                {% if auftrag.message %}<span class="sub">{{ auftrag.message }}</span>{% endif %}
+            </span>
+            <span class="row__meta">{{ {'completed': 'fertig', 'failed': 'fehlgeschlagen', 'aborted': 'abgebrochen'}[auftrag.status]|default(auftrag.status) }}</span>
+            <span class="row__when">{{ auftrag.ended_at|datum('d.m. H:i') }}</span>
+        </div>
+    {% endfor %}
+</div>
+</details>
+{% endif %}
+
+{# Die Sperrliste hatte bisher keine Oberfläche: sie wuchs, und niemand räumte
+   sie. Ein Release, das einmal gescheitert ist, bleibt damit für immer
+   gesperrt — auch wenn der Grund längst weg ist. #}
+<div class="eyebrow">Gesperrte Releases
+    {% if gesperrt_alle > 0 %}
+        <span class="dim" style="text-transform:none;letter-spacing:0">
+            · {{ gesperrt_alle }} insgesamt</span>
+    {% endif %}
+</div>
+
+{% if gesperrt is empty %}
+    <div class="empty">
+        <strong>Nichts gesperrt.</strong>
+        Hier landet, was heruntergeladen wurde und sich als unbrauchbar erwies —
+        unvollständig, nicht reparierbar oder in der falschen Sprache. Gesperrte Releases
+        werden bei der Suche übergangen.
+    </div>
+{% else %}
+<details class="protokoll">
+    <summary>
+        <span class="protokoll__pfeil">&#9654;</span>
+        <span>{{ gesperrt_alle }} gesperrt</span>
+        {% if gesperrt_alle > gesperrt|length %}<span class="dim">die neuesten {{ gesperrt|length }} hier</span>{% endif %}
+        <span class="dim protokoll__letzte">zuletzt {{ gesperrt|first.blocked_at|datum('d.m. H:i') }}</span>
+    </summary>
+    <div class="rows">
+        {% for b in gesperrt %}
+            <div class="row">
+                <span class="mark mark--missing"></span>
+                <div class="row__block">
+                    <span><strong>{{ b.eintrag_titel|default('(Eintrag gelöscht)') }}</strong></span>
+                    <span class="release">{{ b.source_title }}</span>
+                    {% if b.message %}<span class="sub">{{ b.message }}</span>{% endif %}
+                </div>
+                <span class="row__when dim">{{ b.blocked_at|datum('d.m. H:i') }}</span>
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="tafel__fuss" style="margin:.6rem 0 1.4rem">
+        <button class="btn" type="button" onclick="sperrlisteLeeren(this)">Sperrliste leeren</button>
+        <span class="feld__hinweis">
+            Nach einer Änderung an den Newsservern oder an NZBGets Einstellungen lohnt der
+            Neuanfang: was vorher unrettbar war, kann jetzt gehen.
+        </span>
+    </div>
+</details>
+
+    <script>
+    async function sperrlisteLeeren(knopf) {
+        if (!confirm('Alle gesperrten Releases wieder zulassen?')) { return; }
+
+        knopf.disabled = true;
+
+        if (await foyerPost('{{ url('/system/sperrliste') }}')) {
+            location.reload();
+        } else {
+            knopf.disabled = false;
+        }
+    }
+    </script>
+{% endif %}
+
+<div class="eyebrow">Sicherungen</div>
+{% if sicherungen is empty %}
+    <div class="empty">
+        <strong>Noch keine Sicherung.</strong>
+        Der Updater legt vor jeder Schemaänderung eine an. Von Hand:
+        <code class="release">php bin\update.php --backup</code>
+    </div>
+{% else %}
+<details class="protokoll">
+    <summary>
+        <span class="protokoll__pfeil">&#9654;</span>
+        <span>{{ sicherungen|length }} {{ sicherungen|length == 1 ? 'Sicherung' : 'Sicherungen' }}</span>
+        <span class="dim">zusammen {{ sicherungen|reduce((summe, x) => summe + x.groesse, 0)|filesize }}</span>
+        <span class="dim protokoll__letzte">neueste {{ (sicherungen|first).zeit }}</span>
+    </summary>
+<div class="rows">
+    {% for sicherung in sicherungen %}
+        <div class="row">
+            <span class="mark mark--complete"></span>
+            <span class="row__title release">{{ sicherung.name }}</span>
+            <span class="row__size">{{ sicherung.groesse|filesize }}</span>
+            <span class="row__when">{{ sicherung.zeit }}</span>
+        </div>
+    {% endfor %}
+</div>
+</details>
+{% endif %}
+
+{# Eingeklappt. Es steht am Ende der Seite und ist mit Abstand der laengste
+   Block — wer die Systemseite oeffnet, will meist zu den Aufgaben darueber und
+   scrollt sonst an allem vorbei. Wie viele Zeilen es sind und ob ein Fehler
+   dabei ist, steht in der Ueberschrift; deswegen muss man nicht aufklappen,
+   um zu wissen, ob es sich lohnt. #}
+<div class="eyebrow">Protokoll</div>
+{# Welche Stufe eingestellt ist, gehoert neben das Protokoll: sonst sucht man
+   nach Zeilen, die gar nicht geschrieben werden. #}
+<p class="dim" style="font-size:.82rem;margin-top:-.2rem">
+    Stufe <strong>{{ logstufe.name }}</strong> — {{ logstufe.text }}
+    <a href="{{ url('/einstellungen/allgemein') }}">ändern</a>
+</p>
+
+{# Sichtbar sind sechzig Zeilen. Nach einer langen Fehlersuche steht da lauter
+   Vergangenheit, und das Neue findet man nicht mehr. #}
+{% if protokoll is not empty %}
+    <div class="tafel__zeile" style="margin:.2rem 0 .8rem">
+        <button class="btn btn--small" onclick="protokollLeeren(this)">Protokoll leeren</button>
+        <span class="feld__hinweis" id="protokoll-stand"></span>
+    </div>
+{% endif %}
+{% if protokoll is empty %}
+    <div class="empty"><strong>Nichts protokolliert.</strong></div>
+{% else %}
+{% set fehlerzahl = protokoll|filter(z => z.level == 'error')|length %}
+{% set warnzahl = protokoll|filter(z => z.level == 'warn')|length %}
+
+<details class="protokoll">
+    <summary>
+        <span class="protokoll__pfeil">&#9654;</span>
+        <span>{{ protokoll|length }} {{ protokoll|length == 1 ? 'Zeile' : 'Zeilen' }}</span>
+        {% if fehlerzahl %}
+            <span class="chip chip--err">{{ fehlerzahl }} Fehler</span>
+        {% endif %}
+        {% if warnzahl %}
+            <span class="chip chip--warn">
+                {{ warnzahl }} {{ warnzahl == 1 ? 'Warnung' : 'Warnungen' }}</span>
+        {% endif %}
+        {% if not fehlerzahl and not warnzahl %}
+            <span class="dim">nichts Auffälliges</span>
+        {% endif %}
+        <span class="dim protokoll__letzte">
+            zuletzt {{ protokoll|first.logged_at|datum('d.m. H:i:s') }}</span>
+    </summary>
+
+<div class="rows">
+    {% for zeile in protokoll %}
+        <div class="row {{ zeile.level == 'debug' ? 'row--dim' }}">
+            <span class="mark {{ zeile.level == 'error' ? 'mark--missing' : (zeile.level == 'warn' ? 'mark--upgradable' : 'mark--complete') }}"></span>
+            <span class="row__num release">{{ zeile.level|slice(0, 4) }}</span>
+            <span class="row__title">{{ zeile.message }}</span>
+            <span class="row__meta">{{ zeile.channel }}</span>
+            <span class="row__when">{{ zeile.logged_at|datum('d.m. H:i:s') }}</span>
+        </div>
+    {% endfor %}
+</div>
+</details>
+{% endif %}
+
+<script src="{{ url('/assets/js/system.js') }}?v={{ app_version }}"
+        data-url-system-paket="{{ url('/system/paket') }}"
+        data-url-system-schema="{{ url('/system/schema') }}"
+        data-protokoll="{{ protokoll|length }}"
+        data-url-system-protokoll-leeren="{{ url('/system/protokoll/leeren') }}"
+        data-url-umwandlung="{{ url('/system/umwandlung') }}"></script>
+{% endblock %}

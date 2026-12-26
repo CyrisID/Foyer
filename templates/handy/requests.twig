@@ -1,0 +1,73 @@
+{% extends 'handy/base.twig' %}
+{% import 'handy/_kachel.twig' as k %}
+{% set seitentitel = 'Anträge' %}
+{% block title %}Anträge – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.4rem">
+    {% if requests is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Keine Anträge offen.</strong>
+            {{ mine|default(false) ? 'Deine Wünsche erscheinen hier.' : 'Wünsche anderer erscheinen hier.' }}
+        </div>
+    {% else %}
+        {# Poster und Antragsteller gehören zusammen; wer entscheidet, will
+           beides auf einen Blick. Deshalb Zeilen mit Bild, kein Raster. #}
+        {% for r in requests %}
+            <div class="antrag">
+                <div class="antrag__bild">
+                    {# Ueber den Filter statt fest nach TMDB: er kennt auch Plex und
+                       OMDb. Ohne eigenes Poster das des Eintrags. #}
+                    {% set bild = {'poster': r.poster_path}|poster('w185') %}
+                    {% if not bild %}{% set bild = r.item_images|poster('w185') %}{% endif %}
+                    {% if bild %}
+                        <img class="bild--einblenden" src="{{ bild }}"
+                             alt="" loading="lazy" onload="this.classList.add('da')">
+                    {% endif %}
+                </div>
+                <div class="antrag__text">
+                    <strong>{{ r.title }}</strong>
+                    <span class="zeile__sub">
+                        {{ r.media_type == 'series' ? 'Serie' : 'Film' }}
+                        {{- r.year ? ' · ' ~ r.year }}
+                        {{- r.requester ? ' · von ' ~ r.requester }}
+                    </span>
+                    {% if r.decline_reason %}
+                        <span class="zeile__hinweis">{{ r.decline_reason }}</span>
+                    {% endif %}
+
+                    {% if is_manager and r.status == 'pending' %}
+                        {# Derselbe Weg wie am Schreibtisch: /antrag/{id}/freigeben.
+                           Hier stand «/antraege/{id}/genehmigen» — eine Adresse,
+                           die es nie gab. Am Telefon liess sich so kein Antrag
+                           freigeben oder ablehnen, nur «Das hat nicht geklappt». #}
+                        <div class="antrag__knoepfe">
+                            <button class="btn btn--primary btn--small" type="button"
+                                    onclick="foyerPost('{{ url('/antrag/' ~ r.id ~ '/freigeben') }}')
+                                             .then(a => a &amp;&amp; location.reload())">Genehmigen</button>
+                            <button class="btn btn--small" type="button"
+                                    onclick="ablehnen({{ r.id }})">Ablehnen</button>
+                        </div>
+                    {% elseif r.have %}
+                        <span class="chip chip--ok">vorhanden</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block skript %}
+<script>
+async function ablehnen(id) {
+    const grund = prompt('Warum wird der Antrag abgelehnt? (kann leer bleiben)');
+
+    if (grund === null) { return; }
+
+    const antwort = await foyerPost('{{ url('/antrag/') }}' + id + '/ablehnen', { grund: grund });
+
+    if (antwort) { location.reload(); }
+}
+</script>
+{% endblock %}

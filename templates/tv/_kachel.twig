@@ -1,0 +1,37 @@
+{#
+    Eine Posterkachel am Fernseher: Bild, Titel, Zusatzzeile, auf Wunsch eine
+    Marke oben links. Ohne Ziel ist sie kein Link, bleibt aber erreichbar:
+    sonst liesse sich eine Reihe solcher Kacheln mit den Pfeiltasten gar
+    nicht ansehen.
+#}
+{% macro kachel(bild, titel, sub, ziel, art, etikett) %}
+    {% set marken = {'kino': 'Kino', 'heim': 'Heimkino', 'serie': 'Folge',
+                     'fehlt': 'fehlt', 'da': 'da', 'laedt': 'lädt', 'start': 'Start'} %}
+    {% if ziel %}<a class="tv-kachel" href="{{ ziel }}">{% else %}<div class="tv-kachel" tabindex="0">{% endif %}
+        <div class="tv-kachel__bild">
+            {# Der Titel liegt unter dem Bild: laedt es nicht, steht er da. #}
+            <span class="tv-kachel__leer">{{ titel }}</span>
+            {% if bild %}
+                <img src="{{ bild }}" alt="" loading="lazy" onerror="this.remove()">
+            {% endif %}
+            {# «etikett» ersetzt nur die Aufschrift: unter «Demnächst» trägt eine
+               Serie ihre nächste Folge. #}
+            {% if art %}<span class="tv-marke tv-marke--{{ art }}">{{ etikett|default(marken[art]|default(art)) }}</span>{% endif %}
+        </div>
+        <div class="tv-kachel__titel">{{ titel }}</div>
+        {% if sub %}<div class="tv-kachel__sub">{{ sub }}</div>{% endif %}
+    {% if ziel %}</a>{% else %}</div>{% endif %}
+{% endmacro %}
+
+{# Was zu einer Folge oder Datei vorliegt, wie am Telefon. #}
+{% macro zustand(u) %}
+    {%- if u.file_id -%}
+        {{ u.quality|default('vorhanden') }}{{ u.size ? ' · ' ~ u.size|filesize }}
+    {%- elseif u.state == 'downloading' -%}
+        lädt{{ u.progress ? ' · ' ~ u.progress ~ ' %' }}
+    {%- elseif u.state == 'unaired' -%}
+        erscheint am {{ u.air_date|datum('d.m.Y') }}
+    {%- else -%}
+        fehlt
+    {%- endif -%}
+{% endmacro %}

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>Foyer</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="buehne">
+    <img class="marke" src="icon.png" alt="">
+
+    <!-- Sichtbar, bis js/main.js uebernimmt. Bleibt es stehen, laeuft das Skript nicht. -->
+    <section id="verbinden">
+        <h1>Foyer</h1>
+        <p class="warten" id="verbinden-text">Foyer wird geöffnet</p>
+    </section>
+
+    <section id="adresse" hidden>
+        <h1>Wo läuft Foyer?</h1>
+        <p class="hinweis" id="adresse-hinweis"></p>
+        <input id="adresse-feld" type="url" autocomplete="off" spellcheck="false"
+               placeholder="https://foyer.example.org" aria-label="Adresse von Foyer">
+        <div class="knoepfe">
+            <button id="adresse-los" data-start>Verbinden</button>
+            <button id="adresse-beenden">Beenden</button>
+        </div>
+    </section>
+
+    <section id="ende" hidden>
+        <h1>Foyer beenden?</h1>
+        <p id="ende-adresse-text"></p>
+        <div class="knoepfe">
+            <button id="ende-ja" data-start>Beenden</button>
+            <button id="ende-zurueck">Zurück zu Foyer</button>
+            <button id="ende-adresse">Andere Adresse</button>
+        </div>
+    </section>
+</main>
+<script src="js/main.js"></script>
+</body>
+</html>

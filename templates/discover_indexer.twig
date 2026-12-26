@@ -1,0 +1,125 @@
+{% extends 'base.twig' %}
+{% block title %}Entdecken – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Entdecken</h1>
+    <span class="head__count">Suche beim Indexer</span>
+</div>
+
+<form method="get" action="{{ url('/entdecken') }}" class="tafel">
+    <p style="margin-top:0">
+        Zeigt, was deine Indexer zu einem Begriff hergeben; die beste Qualität steht oben.
+        <em>Anfragen</em> holt genau dieses Release. In die Bibliothek kommt der Titel erst,
+        wenn die Datei da ist — bis dahin steht er unter
+        <a href="{{ url('/bestand?type=zulauf') }}">im Zulauf</a>.
+    </p>
+    <div class="felder">
+        <div class="feld" style="flex:1">
+            <label for="q">Suchbegriff</label>
+            <input class="field" id="q" name="q" value="{{ query }}" autofocus placeholder="Titel">
+        </div>
+        <div class="feld">
+            <label for="art">Art</label>
+            <select class="field" id="art" name="art">
+                <option value="" {{ art == '' ? 'selected' }}>alles</option>
+                <option value="movie" {{ art == 'movie' ? 'selected' }}>Filme</option>
+                <option value="series" {{ art == 'series' ? 'selected' }}>Serien</option>
+            </select>
+        </div>
+        <div class="feld">
+            <label for="profil">Profil</label>
+            <select class="field" id="profil" name="profil">
+                {% for p in profile %}
+                    <option value="{{ p.id }}" {{ p.id == profil_id ? 'selected' }}>{{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="feld" style="align-self:end">
+            <button class="btn btn--primary" type="submit">Suchen</button>
+        </div>
+    </div>
+    {% if profil_sprachen is not empty %}
+        <p class="dim" style="font-size:.82rem;margin-bottom:0">
+            {% set gewuenscht = profil_sprachen|map(s => s|sprache)|join(' oder ') %}
+            Das Profil verlangt {{ gewuenscht }}{{ profil_zwingend
+                ? ' — Anderssprachiges steht grau in der Liste, mit Grund daneben, statt zu verschwinden.'
+                : ', aber nicht zwingend; nichts wird deswegen bemängelt.' }}
+        </p>
+    {% endif %}
+</form>
+
+{% for f in fehler %}
+    <div class="note note--err">{{ f }}</div>
+{% endfor %}
+
+{# Was jeder Indexer beigetragen hat. «Kein Indexer hat etwas geliefert» sah
+   bisher genauso aus wie «alles herausgefiltert» — und dann sucht man den
+   Fehler an der falschen Stelle. Jetzt steht da, wer wie viel geschickt hat. #}
+{% if query and auskunft is not empty %}
+    <div class="auskunft">
+        {% for a in auskunft %}
+            <span class="auskunft__zeile {{ a.meldung ? 'auskunft__zeile--fehler'
+                : (a.beitraege == 0 ? 'auskunft__zeile--leer') }}">
+                <strong>{{ a.indexer }}</strong>
+                {% if a.meldung %}
+                    {{ a.meldung }}
+                {% else %}
+                    {{ a.beitraege }} {{ a.beitraege == 1 ? 'Beitrag' : 'Beiträge' }}
+                    <span class="auskunft__kat">Kategorie {{ a.kategorien }}</span>
+                {% endif %}
+            </span>
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% if query %}
+    {% if treffer is empty %}
+        <div class="note">
+            Kein Indexer hat etwas geliefert. Versuch den Originaltitel oder einen kürzeren
+            Begriff. Steht oben bei jedem Indexer eine Null, liegt es nicht an Foyer:
+            dann hat er auf diese Anfrage nichts geschickt, und die erste Frage ist,
+            ob die genannte Kategorie zur gesuchten Art passt.
+        </div>
+    {% else %}
+        <div class="eyebrow">{{ treffer|length }} Treffer · {{ werke_zahl }} {{ werke_zahl == 1 ? 'Werk' : 'Werke' }}</div>
+
+        {# Je Werk ein Block mit Poster, darin die Releases mit Urteil. Die
+           flache Tabelle zeigte, WAS es gibt, aber nicht, was davon taugt —
+           dabei weiß Foyer das genau: es entscheidet ja selbst, wenn es
+           automatisch sucht. #}
+        <div class="entd__kopf">
+            <div class="entd__filter" id="entdfilter"></div>
+            <div class="entd__sort">
+                <label for="entdsort">Sortieren</label>
+                <select class="field" id="entdsort">
+                    <option value="rang">Qualität</option>
+                    <option value="jefolge">Größe je Folge</option>
+                    <option value="groesse">Größe</option>
+                    <option value="alter">Alter</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="entdgruppen"></div>
+
+        <script id="entd-daten" type="application/json">{{ treffer_json|raw }}</script>
+
+        <p class="dim" style="font-size:.82rem;margin-top:.8rem">
+            «unbekannt» heißt, dass weder der Indexer noch der Name eine Sprache nennt.
+            Solche Releases stehen am Ende und werden nie ausgeblendet: der Name schweigt
+            auch bei deutschen Fassungen oft.
+        </p>
+    {% endif %}
+{% endif %}
+
+
+
+{% include '_staffelwahl.twig' %}
+
+<script src="{{ url('/assets/js/entdecken.js') }}?v={{ app_version }}"
+        data-darfhinzufuegen="{{ darfHinzufuegen ? 'true' : 'false' }}"
+        data-url-bestand-hinzufuegen="{{ url('/bestand/hinzufuegen') }}"
+        data-url-antraege="{{ url('/antraege') }}"></script>
+{% if treffer is not empty %}{% include '_entdecken_poster.twig' %}{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends 'tv/base.twig' %}
+{% block title %}Fehler – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="tv-leer">
+    <strong>{{ code == 404 ? 'Diese Seite gibt es nicht.' : (code == 403 ? 'Dafür fehlen dir die Rechte.' : 'Da ist etwas schiefgelaufen.') }}</strong>
+    {{ message }}
+</div>
+<a class="tv-knopf tv-knopf--haupt" href="{{ url('/') }}" data-tv-start>Zur Übersicht</a>
+{% endblock %}

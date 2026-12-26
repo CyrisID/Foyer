@@ -1,0 +1,82 @@
+{% extends 'tv/base.twig' %}
+{% block title %}Suchen – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+{# Gesucht wird wie unter «Entdecken» bei den Indexern. Am Fernseher zählt
+   aber, WAS man will, nicht welches Release: eine Kachel je Werk. Welches
+   Release Foyer holt, entscheidet das Profil, wie bei jedem Antrag. #}
+<form class="tv-suchleiste" method="get" action="{{ url('/entdecken') }}">
+    <input class="tv-feld" type="search" name="q" value="{{ query|default('') }}" placeholder="Titel suchen"
+           autocomplete="off" enterkeyhint="search" aria-label="Titel suchen" {{ query ? '' : 'data-tv-start' }}>
+    {% if art %}<input type="hidden" name="art" value="{{ art }}">{% endif %}
+    <button class="tv-knopf tv-knopf--haupt" type="submit">Suchen</button>
+</form>
+
+<div class="tv-reiter" style="margin-top:22px">
+    {% for a in [{'w': '', 't': 'Alles'}, {'w': 'movie', 't': 'Filme'}, {'w': 'series', 't': 'Serien'}] %}
+        <a class="{{ (art|default('')) == a.w ? 'an' }}"
+           href="{{ url('/entdecken') }}?q={{ query|default('')|url_encode }}{{ a.w ? '&art=' ~ a.w }}">{{ a.t }}</a>
+    {% endfor %}
+</div>
+
+{% if fehler is not empty %}
+    <div class="tv-chips">
+        {% for f in fehler %}<span class="tv-chip tv-chip--err">{{ f }}</span>{% endfor %}
+    </div>
+{% endif %}
+
+{% if query is empty %}
+    <div class="tv-leer">
+        <strong>Wonach suchst du?</strong>
+        OK auf dem Suchfeld öffnet die Tastatur. Foyer fragt deine Indexer und zeigt, was es gibt.
+    </div>
+{% elseif werke is empty %}
+    <div class="tv-leer">
+        <strong>Nichts gefunden.</strong>
+        Vielleicht hilft ein kürzerer Suchbegriff.
+    </div>
+{% else %}
+    <div class="tv-raster">
+        {% for w in werke %}
+            <button class="tv-kachel" type="button" data-tv-id="werk-{{ w.werk }}" onclick="werkWaehlen(this)"
+                    {{- loop.first ? ' data-tv-start' }}
+                    data-art="{{ w.media_type }}" data-titel="{{ w.titel }}" data-jahr="{{ w.jahr }}"
+                    data-tmdb="{{ w.tmdb_id }}" data-imdb="{{ w.imdb_id }}" data-tvdb="{{ w.tvdb_id }}"
+                    data-werk="{{ w.werk }}" data-zustand="{{ w.zustand }}"
+                    data-qualitaeten="{{ w.qualitaeten|join(', ') }}">
+                <div class="tv-kachel__bild werkbild" data-werk="{{ w.werk }}"
+                     {%- if w.poster %} data-bild="{{ w.poster }}"{% endif %}
+                     data-stand="{{ w.poster_stand }}"></div>
+                <div class="tv-kachel__titel" data-werk-titel="{{ w.werk }}">{{ w.titel }}</div>
+                <div class="tv-kachel__sub">
+                    {{- w.jahr ? w.jahr ~ ' · ' }}{{ w.media_type == 'series' ? 'Serie' : 'Film' }}
+                    {%- if w.zustand == 'vorhanden' %} · im Bestand
+                    {%- elseif w.zustand == 'laedt' %} · lädt
+                    {%- elseif w.zustand == 'vorgemerkt' %} · wird gesucht
+                    {%- elseif w.zustand == 'pausiert' %} · pausiert
+                    {%- endif -%}
+                </div>
+            </button>
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% if werke is not empty %}
+    {# Was die Poster noch braucht; tv.js holt es in Schüben nach. #}
+    <script id="entd-poster" type="application/json" data-adresse="{{ url('/entdecken/poster') }}">{{ poster_offen_json|default('{}')|raw }}</script>
+{% endif %}
+
+<div class="tv-dialog" id="wunsch" role="dialog" aria-modal="true" aria-labelledby="wunsch-titel">
+    <div class="tv-dialog__inhalt">
+        <h2 class="tv-dialog__titel" id="wunsch-titel"></h2>
+        <div class="tv-chips" id="wunsch-chips"></div>
+        <div class="tv-dialog__knoepfe" id="wunsch-knoepfe"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block skript %}
+<script src="{{ url('/assets/js/tv-entdecken.js') }}?v={{ app_version }}"
+        data-url-entdecken-staffeln="{{ url('/entdecken/staffeln') }}"
+        data-url-antraege="{{ url('/antraege') }}"></script>
+{% endblock %}

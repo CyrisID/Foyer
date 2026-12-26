@@ -1,0 +1,476 @@
+/* ----------------------------------------------------------------------
+   Foyer am Fernseher.
+
+   Eigenes Stylesheet, nicht app.css: der Fernseher zeigt 1920 x 1080
+   Punkte aus drei Metern Abstand und wird mit Pfeiltasten bedient. Alles ist
+   groesser, jedes Ziel hat einen deutlichen Fokus, und es gibt nur das
+   dunkle Schema.
+
+   Der Browser im Fernseher ist alt: der Fernseher meldet Tizen 3.0, darin
+   steckt Chromium 47 aus dem Jahr 2015. Deshalb nur, was der schon kann:
+   keine CSS-Variablen (die Farben fielen sonst auf Schwarz zurueck, Schwarz
+   auf schwarzem Grund), kein Grid, kein gap, kein position: sticky, kein
+   inset. Abstaende entstehen ueber margin, das Raster ueber flex-wrap.
+
+   Geschrieben wird in der Schrift des Fernsehers, ohne Webschrift.
+   ---------------------------------------------------------------------- */
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body.tv {
+    min-height: 100vh;
+    background:
+        radial-gradient(1200px 700px at 85% -10%, rgba(141, 18, 245, .22), transparent 60%),
+        radial-gradient(900px 600px at -10% 10%, rgba(1, 176, 253, .16), transparent 60%),
+        #07080d;
+    color: #e9edf4;
+    font-family: sans-serif;
+    font-size: 24px;
+    line-height: 1.4;
+    overflow-x: hidden;
+}
+
+a { color: inherit; text-decoration: none; }
+:focus { outline: none; }
+img { display: block; }
+
+/* --- Kopfzeile ------------------------------------------------------------ */
+
+.tv-kopf {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    height: 112px;
+    padding: 0 80px;
+    background: linear-gradient(180deg, rgba(7, 8, 13, .96) 40%, rgba(7, 8, 13, 0));
+}
+.tv-kopf__logo { height: 46px; width: auto; margin-right: 48px; }
+.tv-nav { display: flex; flex: 1; }
+.tv-nav__punkt + .tv-nav__punkt { margin-left: 10px; }
+.tv-nav__punkt {
+    position: relative;
+    padding: 12px 28px;
+    border-radius: 999px;
+    color: #a7b1c0;
+    font-size: 27px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background .15s ease, color .15s ease, transform .15s ease;
+}
+.tv-nav__punkt--hier { color: #ffffff; }
+.tv-nav__punkt--hier::after {
+    content: '';
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 4px;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #19f5fd, #01b0fd 16%, #8d12f5 38%, #fb2f79 60%, #fbb841 82%);
+}
+.tv-nav__punkt:focus { background: #ffffff; color: #07080d; transform: scale(1.06); }
+.tv-nav__punkt:focus::after { display: none; }
+.tv-kopf__wer {
+    display: flex;
+    align-items: center;
+    margin-left: 48px;
+    color: #a7b1c0;
+    font-size: 22px;
+}
+.tv-kopf__wer > * + * { margin-left: 14px; }
+.tv-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .1);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 20px;
+}
+
+.tv-inhalt { padding: 124px 80px 140px; }
+
+/* --- Reihen und Kacheln --------------------------------------------------- */
+
+.tv-reihe { margin: 0 0 34px; }
+.tv-reihe__kopf {
+    display: flex;
+    align-items: baseline;
+    margin: 0 0 4px;
+    font-size: 30px;
+    font-weight: 600;
+    color: #ffffff;
+}
+.tv-reihe__kopf span { margin-left: 18px; font-size: 22px; font-weight: 400; color: #8c97a8; }
+
+/* Ein Band rollt seitwaerts, sobald der Fokus an den Rand kommt (tv.js). Der
+   Innenabstand haelt Platz fuer den vergroesserten Fokusring. */
+.tv-band {
+    display: flex;
+    margin: 0 -80px;
+    padding: 26px 80px 30px;
+    overflow: hidden;
+}
+.tv-band > * + * { margin-left: 30px; }
+
+/* Sieben Kacheln je Zeile. Ein Raster aus Grid gaebe es erst ab Chromium 57. */
+.tv-raster {
+    display: flex;
+    flex-wrap: wrap;
+    margin-right: -36px;
+    padding: 22px 0 0;
+}
+.tv-raster > * { margin: 0 36px 44px 0; }
+
+.tv-kachel {
+    position: relative;
+    flex: 0 0 220px;
+    width: 220px;
+    transition: transform .16s ease;
+}
+.tv-kachel__bild {
+    position: relative;
+    width: 100%;
+    padding-top: 150%;
+    overflow: hidden;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .06);
+    box-shadow: 0 14px 34px -16px rgba(0, 0, 0, .8);
+    transition: box-shadow .16s ease;
+}
+.tv-kachel__bild img {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.tv-kachel__leer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    color: #8c97a8;
+    font-size: 20px;
+    text-align: center;
+}
+.tv-kachel__titel {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 14px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #ffffff;
+}
+.tv-kachel__sub { margin-top: 4px; color: #8c97a8; font-size: 19px; }
+.tv-kachel:focus { transform: scale(1.08); z-index: 2; }
+.tv-kachel:focus .tv-kachel__bild { box-shadow: 0 0 0 4px #ffffff, 0 0 0 9px rgba(25, 245, 253, .55), 0 22px 50px -12px rgba(0, 0, 0, .85); }
+
+.tv-marke {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(7, 8, 13, .82);
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 600;
+}
+.tv-marke--fehlt { background: #fb2f79; color: #1a0410; }
+.tv-marke--laedt { background: #01b0fd; color: #031622; }
+.tv-marke--da    { background: #19f5fd; color: #031622; }
+.tv-marke--kino  { background: #fbb841; color: #1d1203; }
+.tv-marke--start { background: #4012f7; color: #ffffff; }
+
+/* --- Knoepfe, Felder, Reiter ---------------------------------------------- */
+
+.tv-knopf {
+    display: inline-flex;
+    align-items: center;
+    padding: 14px 32px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .1);
+    color: #e9edf4;
+    font: inherit;
+    font-size: 25px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .15s ease, background .15s ease, color .15s ease;
+}
+.tv-knopf--haupt { background: linear-gradient(90deg, #01b0fd, #8d12f5); color: #ffffff; }
+.tv-knopf:focus { background: #ffffff; color: #07080d; transform: scale(1.06); box-shadow: 0 0 0 6px rgba(25, 245, 253, .45); }
+.tv-knopf[disabled] { opacity: .45; }
+.tv-knopf span { margin-left: 12px; }
+
+.tv-reiter { display: flex; margin: 8px 0 18px; }
+.tv-reiter a + a { margin-left: 14px; }
+.tv-reiter a {
+    padding: 10px 26px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .06);
+    color: #a7b1c0;
+    font-size: 23px;
+    transition: transform .15s ease;
+}
+.tv-reiter a.an { background: rgba(255, 255, 255, .1); color: #ffffff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); }
+.tv-reiter a:focus { background: #ffffff; color: #07080d; transform: scale(1.06); }
+
+.tv-feld {
+    width: 100%;
+    padding: 18px 28px;
+    border: 2px solid rgba(255, 255, 255, .1);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .04);
+    color: #ffffff;
+    font: inherit;
+    font-size: 30px;
+}
+.tv-feld:focus { border-color: #19f5fd; box-shadow: 0 0 0 6px rgba(25, 245, 253, .25); }
+
+.tv-chips { display: flex; flex-wrap: wrap; margin: 14px 0 4px; }
+.tv-chips > * { margin: 0 10px 10px 0; }
+.tv-chip {
+    padding: 5px 16px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .1);
+    color: #e9edf4;
+    font-size: 20px;
+}
+.tv-chip--ok   { background: rgba(25, 245, 253, .16); color: #7ef6ff; }
+.tv-chip--warn { background: rgba(251, 184, 65, .18); color: #ffd27a; }
+.tv-chip--err  { background: rgba(251, 47, 121, .2); color: #ff8db3; }
+
+.tv-leer {
+    max-width: 900px;
+    margin: 80px 0;
+    color: #a7b1c0;
+    font-size: 28px;
+}
+.tv-leer strong { display: block; margin-bottom: 8px; color: #ffffff; font-size: 38px; }
+
+/* --- Titelbild der Uebersicht und Kopf der Detailseite -------------------- */
+
+.tv-held {
+    position: relative;
+    height: 600px;
+    margin: -124px -80px 20px;
+    overflow: hidden;
+}
+.tv-held > img {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+}
+.tv-held::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background:
+        linear-gradient(90deg, rgba(7, 8, 13, .92) 0%, rgba(7, 8, 13, .55) 45%, rgba(7, 8, 13, 0) 75%),
+        linear-gradient(0deg, #07080d 0%, rgba(7, 8, 13, 0) 45%);
+}
+.tv-held__text {
+    position: absolute;
+    left: 80px;
+    bottom: 60px;
+    z-index: 1;
+    max-width: 960px;
+}
+.tv-held__titel { margin: 0 0 10px; color: #ffffff; font-size: 64px; font-weight: 700; line-height: 1.05; }
+.tv-held__knoepfe { display: flex; margin-top: 22px; }
+.tv-held__knoepfe > * + * { margin-left: 18px; }
+
+.tv-detail {
+    display: flex;
+    align-items: flex-start;
+    position: relative;
+    z-index: 1;
+    margin-top: -330px;
+}
+.tv-detail > div:first-child { flex: 0 0 320px; margin-right: 56px; }
+.tv-detail > div + div { flex: 1; min-width: 0; }
+.tv-detail__poster { width: 320px; border-radius: 18px; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .9); }
+.tv-detail__titel { margin: 0; color: #ffffff; font-size: 60px; font-weight: 700; line-height: 1.05; }
+.tv-detail__text {
+    max-width: 1200px;
+    margin: 18px 0 0;
+    color: #e9edf4;
+    font-size: 25px;
+    line-height: 1.5;
+}
+.tv-detail__text--kurz { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.tv-detail__knoepfe { display: flex; margin-top: 28px; }
+.tv-detail__knoepfe > * + * { margin-left: 18px; }
+
+/* --- Zeilen: Folgen, Downloads, Antraege ---------------------------------- */
+
+.tv-zeilen { display: flex; flex-direction: column; margin: 10px 0 30px; }
+.tv-zeilen > * + * { margin-top: 12px; }
+.tv-zeile {
+    display: flex;
+    align-items: center;
+    padding: 18px 26px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .06);
+    transition: transform .15s ease, background .15s ease;
+}
+.tv-zeile:focus { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 3px #ffffff; transform: scale(1.01); }
+.tv-zeile > * + * { margin-left: 26px; }
+.tv-zeile__bild { flex: 0 0 90px; width: 90px; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, .06); }
+.tv-zeile__bild img { width: 90px; height: 135px; object-fit: cover; }
+.tv-zeile__text { flex: 1; min-width: 0; }
+.tv-zeile__titel { color: #ffffff; font-size: 26px; font-weight: 600; }
+.tv-zeile__sub { color: #8c97a8; font-size: 21px; }
+.tv-zeile__hinweis { margin-top: 6px; color: #a7b1c0; font-size: 20px; }
+
+.tv-punkt { flex: 0 0 16px; width: 16px; height: 16px; border-radius: 50%; background: #8c97a8; }
+.tv-punkt--complete, .tv-punkt--upgradable { background: #19f5fd; }
+.tv-punkt--missing { background: #fb2f79; }
+.tv-punkt--downloading { background: #01b0fd; }
+.tv-punkt--unaired { background: transparent; box-shadow: inset 0 0 0 3px #8c97a8; }
+
+.tv-balken { height: 10px; margin-top: 12px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.tv-balken i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #01b0fd, #19f5fd); }
+
+.tv-staffeln { display: flex; flex-wrap: wrap; margin: 12px 0 0; }
+.tv-staffeln > * { margin: 0 12px 12px 0; }
+
+/* --- Kalender ------------------------------------------------------------- */
+
+.tv-tag { margin: 6px 0 0; color: #ffffff; font-size: 28px; font-weight: 600; }
+.tv-tag span { color: #8c97a8; font-weight: 400; }
+
+/* --- Dialog und Meldung ---------------------------------------------------- */
+
+.tv-dialog {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(3, 4, 8, .78);
+}
+.tv-dialog.offen { display: flex; }
+.tv-dialog__inhalt {
+    width: 980px;
+    max-height: 900px;
+    overflow: hidden;
+    padding: 48px 56px;
+    border-radius: 28px;
+    background: rgba(19, 21, 32, .92);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 40px 90px -30px rgba(0, 0, 0, .9);
+}
+.tv-dialog__titel { margin: 0 0 6px; color: #ffffff; font-size: 44px; font-weight: 700; }
+.tv-dialog__knoepfe { display: flex; flex-wrap: wrap; margin: 30px 0 -16px; }
+.tv-dialog__knoepfe > * { margin: 0 16px 16px 0; }
+
+.tv-meldung {
+    position: fixed;
+    left: 50%;
+    bottom: 60px;
+    z-index: 60;
+    max-width: 1200px;
+    padding: 20px 36px;
+    border-radius: 18px;
+    background: rgba(19, 21, 32, .92);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 30px 60px -20px rgba(0, 0, 0, .9);
+    color: #ffffff;
+    font-size: 26px;
+    transform: translateX(-50%);
+}
+.tv-meldung--fehler { box-shadow: 0 0 0 2px #fb2f79, 0 30px 60px -20px rgba(0, 0, 0, .9); }
+
+/* --- Kopplung ---------------------------------------------------------------- */
+
+.tv-kopplung {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 60px;
+    text-align: center;
+}
+.tv-kopplung__logo { height: 70px; margin-bottom: 70px; }
+.tv-kopplung__code {
+    margin: 26px 0 30px;
+    padding: 18px 60px;
+    border-radius: 28px;
+    background: rgba(255, 255, 255, .06);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .1);
+    color: #ffffff;
+    font-size: 132px;
+    font-weight: 700;
+    letter-spacing: 18px;
+}
+.tv-kopplung__schritte { max-width: 1250px; color: #a7b1c0; font-size: 31px; line-height: 1.55; }
+.tv-kopplung__schritte strong { color: #ffffff; }
+.tv-kopplung__adresse { color: #19f5fd; font-weight: 600; }
+.tv-kopplung__fuss { margin-top: 46px; color: #8c97a8; font-size: 22px; }
+
+.tv-suchleiste { display: flex; align-items: center; max-width: 1300px; }
+.tv-suchleiste > * + * { margin-left: 20px; }
+.tv-suchleiste .tv-feld { flex: 1; min-width: 0; }
+.tv-suchleiste .tv-knopf { flex: 0 0 auto; }
+
+/* --- Kacheln als Knopf (Suchen) und Poster, die nachgeladen werden --------- */
+
+button.tv-kachel {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.tv-kachel__bild svg {
+    position: absolute;
+    top: 35%;
+    left: 35%;
+    width: 30%;
+    height: 30%;
+    color: #8c97a8;
+}
+.werkbild--laedt { animation: tv-schimmer 1.4s ease-in-out infinite; }
+@keyframes tv-schimmer { 50% { background: rgba(255, 255, 255, .1); } }
+
+.tv-gerollt .tv-kopf {
+    background: rgba(7, 8, 13, .97);
+    box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .9);
+}

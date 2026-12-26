@@ -1,0 +1,63 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Assistent: Download – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Download-Client</h1>
+    <span class="head__count">SABnzbd oder NZBGet</span>
+</div>
+
+{% include 'wizard/_schritte.twig' %}
+
+{% if vorhanden is not empty %}
+    <div class="note note--ok">
+        Bereits eingerichtet: {{ vorhanden|map(c => c.name)|join(', ') }}.
+    </div>
+{% endif %}
+
+<form class="tafel" onsubmit="return false">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="felder">
+        {{ f.feld('name', 'Name', '', 'nur zur Unterscheidung') }}
+        <div class="feld">
+            <label for="art">Art</label>
+            <select class="field" id="art" name="implementation" onchange="umschalten(this.value)">
+                <option value="sabnzbd">SABnzbd</option>
+                <option value="nzbget">NZBGet</option>
+            </select>
+        </div>
+        {{ f.feld('host', 'Server', '127.0.0.1', 'derselbe Rechner: 127.0.0.1') }}
+        {{ f.feld('port', 'Port', '8080', '', 'number') }}
+        {{ f.feld('url_base', 'Unterverzeichnis', '', 'nur falls nötig') }}
+    </div>
+
+    <div class="felder" id="sab-felder" style="margin-top:.85rem">
+        {{ f.feld('api_key', 'API-Schlüssel', '', 'SABnzbd, Einstellungen, Allgemein. Den vollen, nicht den nur lesenden.', 'password') }}
+    </div>
+
+    <div class="felder" id="nzbget-felder" style="margin-top:.85rem; display:none">
+        {{ f.feld('username', 'Benutzer', 'nzbget', 'NZBGet, Settings, Security') }}
+        {{ f.feld('password', 'Kennwort', '', '', 'password') }}
+    </div>
+
+    <div class="felder" style="margin-top:.85rem">
+        {{ f.feld('movie_category', 'Kategorie für Filme', 'filme', 'muss im Client vorhanden sein') }}
+        {{ f.feld('series_category', 'Kategorie für Serien', 'serien') }}
+    </div>
+
+    {% set ziel = url('/assistent/client/pruefen') %}
+    {% include 'wizard/_befund.twig' %}
+
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="button" onclick="speichern(this)">Speichern und weiter</button>
+        <a class="btn" href="{{ url('/assistent/fertig') }}">Überspringen</a>
+        <span class="pruefung"></span>
+    </div>
+</form>
+
+<script src="{{ url('/assets/js/assistent-client.js') }}?v={{ app_version }}"
+        data-url-assistent-client-speichern="{{ url('/assistent/client/speichern') }}"
+        data-url-assistent-fertig="{{ url('/assistent/fertig') }}"></script>
+{% endblock %}

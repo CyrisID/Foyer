@@ -1,0 +1,13 @@
+{#
+    Was die Darstellerseite im Browser tut, am Schreibtisch und am Telefon:
+    filtern, sortieren, die Ansicht wechseln, auswaehlen und das Gewaehlte auf
+    den Weg schicken.
+
+    Beide Ansichten tragen dieselben Kennzeichen: data-art, data-zustand,
+    data-jahr, data-klein und data-schluessel («movie:603»). Was eine Ansicht
+    nicht hat — am Telefon die Liste und die Sortierung —, wird uebergangen.
+#}
+<script src="{{ url('/assets/js/darsteller.js') }}?v={{ app_version }}"
+        data-is-manager="{{ is_manager ? 'true' : 'false' }}"
+        data-url-darsteller-auffrischen="{{ url('/darsteller/' ~ person.id ~ '/auffrischen') }}"
+        data-url-darsteller-aufnehmen="{{ url('/darsteller/aufnehmen') }}"></script>

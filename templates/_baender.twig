@@ -1,0 +1,24 @@
+{#
+    Die beiden Bänder aus dem F des Logos, als bewegtes Bild.
+
+    Gebraucht im Kopf der Übersicht und auf der Anmeldeseite. Verläufe und
+    Umrisse stehen im Symbolvorrat (_icons.twig), den jede Seite einbindet.
+    Jedes Band gibt es zweimal: weichgezeichnet als Schein darunter, scharf
+    darüber, und über das scharfe läuft ab und zu ein Lichtstreif, der am
+    Umriss abgeschnitten wird.
+#}
+<div class="baender {{ zusatz|default('') }}" aria-hidden="true">
+    {% for band in ['oben', 'unten'] %}
+        {% set umriss = band == 'oben'
+            ? 'M40 330C180 190 420 110 1080 70C1010 150 930 188 820 200C560 225 300 280 120 420C70 455 20 400 40 330Z'
+            : 'M0 470C150 340 400 270 980 250C915 325 835 360 720 372C480 392 250 440 90 560C40 595 -20 530 0 470Z' %}
+        <div class="baender__band baender__band--{{ band }}">
+            <svg class="baender__schein" viewBox="0 0 1100 600" focusable="false"><path d="{{ umriss }}" fill="url(#fy-band-{{ band }})"/></svg>
+            <svg viewBox="0 0 1100 600" focusable="false">
+                <path d="{{ umriss }}" fill="url(#fy-band-{{ band }})"/>
+                <path d="{{ umriss }}" fill="url(#fy-band-glanz)"/>
+                <g clip-path="url(#fy-band-rand-{{ band }})"><rect class="baender__licht" x="-320" y="-100" width="240" height="800" fill="url(#fy-band-licht)"/></g>
+            </svg>
+        </div>
+    {% endfor %}
+</div>

@@ -1,0 +1,207 @@
+{% extends 'base.twig' %}
+{% block title %}{{ person.name }} – {{ app_name }}{% endblock %}
+
+{#
+   Die Darstellerseite: alle Filme und Serien einer Person, und was davon im
+   Bestand ist.
+
+   Man kommt aus der Besetzung einer Detailseite hierher. Oben die Person, wie
+   ein Eintrag oben steht; darunter die Filmografie, als Poster oder als Liste,
+   dieselbe Wahl wie im Bestand. Was da ist, steht in voller Farbe mit dem
+   Balken der erreichten Qualitaet; was fehlt, blasser, mit «+ aufnehmen».
+   Ausgewaehltes geht gesammelt auf den Weg, Serien mit einer Staffelauswahl.
+   Kurz- und Gastauftritte (data-klein) stehen erst da, wenn man sie einschaltet.
+
+   Filtern, Sortieren und Umschalten laufen im Browser: alle Titel stehen ohnehin
+   in der Seite.
+#}
+
+{% macro unterzeile(t) %}
+    {%- if t.klein -%}
+        {{ t.art == 'series' ? 'Gastauftritt' : 'Kurzauftritt' }}
+    {%- elseif t.folgen -%}
+        {{ t.folgen }} {{ t.folgen == 1 ? 'Folge' : 'Folgen' }}
+    {%- endif -%}
+{% endmacro %}
+
+{% macro zustand(t, is_manager) %}
+    {%- if t.zustand == 'vorhanden' -%}
+        <span class="chip chip--ok">im Bestand</span>
+    {%- elseif t.zustand == 'laedt' -%}
+        <span class="chip chip--brass">lädt</span>
+    {%- elseif t.zustand == 'vorgemerkt' -%}
+        <span class="chip">wird gesucht</span>
+    {%- elseif t.zustand == 'angefragt' -%}
+        <span class="chip">angefragt</span>
+    {%- else -%}
+        <button type="button" class="chip chip--wahl darsteller__wahl" aria-pressed="false"
+                data-schluessel="{{ t.art }}:{{ t.tmdb_id }}" data-art="{{ t.art }}" data-tmdb="{{ t.tmdb_id }}"
+                data-titel="{{ t.title }}" data-jahr="{{ t.year }}" data-poster="{{ t.poster_pfad }}"
+                data-text="{{ is_manager ? '+ aufnehmen' : '+ anfragen' }}">{{ is_manager ? '+ aufnehmen' : '+ anfragen' }}</button>
+    {%- endif -%}
+{% endmacro %}
+
+{% block content %}
+{% if nur_bestand %}
+    <div class="note note--warn">
+        TMDB antwortet gerade nicht. Hier steht, was Foyer selbst weiß: die Titel aus deinem Bestand.
+        Die ganze Filmografie kommt, sobald TMDB wieder erreichbar ist.
+    </div>
+{% endif %}
+
+<div class="detail darsteller" id="detail">
+    <div class="detail__art">
+        <div class="card__art">
+            <div class="card__empty{{ person.bild ? ' card__empty--erwartet' }}">{{ person.name }}</div>
+            {% if person.bild %}
+                <img class="bild--einblenden" src="{{ person.bild }}" alt="" onload="this.classList.add('da')"
+                     onerror="this.closest('.card__art').querySelector('.card__empty').classList.remove('card__empty--erwartet'); this.remove()">
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="detail__body">
+        <div class="darsteller__bezeichnung">{{ person.bezeichnung }}</div>
+        <div class="detail__title"><h1>{{ person.name }}</h1></div>
+        <div class="darsteller__daten">
+            {% if person.bereich %}<span>{{ person.bereich }}</span>{% endif %}
+            {% if person.geboren %}<span>Geboren am {{ person.geboren }}{{ person.ort ? ' in ' ~ person.ort }}</span>
+            {% elseif person.ort %}<span>Geboren in {{ person.ort }}</span>{% endif %}
+            {% if person.gestorben %}
+                <span>Gestorben am {{ person.gestorben }}{{ person.alter is not null ? ' mit ' ~ person.alter ~ ' Jahren' }}</span>
+            {% elseif person.alter is not null %}
+                <span>{{ person.alter }} Jahre</span>
+            {% endif %}
+        </div>
+
+        {% if person.biografie %}
+            <p class="detail__text darsteller__bio" id="darsteller-bio"{{ person.biografie_sprache == 'en' ? ' lang="en"' }}>{{ person.biografie }}</p>
+            <button type="button" class="darsteller__mehr" onclick="darstellerBio(this)" aria-controls="darsteller-bio" aria-expanded="false">mehr</button>
+        {% endif %}
+
+        <div class="detail__chips">
+            <span class="chip chip--ok">{{ zahlen.vorhanden }} im Bestand</span>
+            {% if zahlen.filme %}<span class="chip">{{ zahlen.filme }} {{ zahlen.filme == 1 ? 'Film' : 'Filme' }}</span>{% endif %}
+            {% if zahlen.serien %}<span class="chip">{{ zahlen.serien }} {{ zahlen.serien == 1 ? 'Serie' : 'Serien' }}</span>{% endif %}
+        </div>
+    </div>
+
+    <div class="detail__actions">
+        <a class="btn" href="{{ person.tmdb }}" target="_blank" rel="noopener">Bei TMDB ansehen</a>
+        {% if is_manager and not nur_bestand %}
+            <button class="btn" type="button" onclick="darstellerAuffrischen(this)">Angaben auffrischen</button>
+        {% endif %}
+    </div>
+
+    {% if not nur_bestand %}
+        <a class="detail__quelle" href="{{ person.tmdb }}" target="_blank" rel="noopener" title="Auf TMDB ansehen">
+            <span>Angaben von</span>
+            <img src="{{ url('/assets/tmdb.svg') }}" alt="The Movie Database" width="85" height="11">
+        </a>
+    {% endif %}
+</div>
+
+<h2 class="eyebrow">Filmografie</h2>
+
+{% if titel is empty %}
+    <div class="empty">TMDB nennt zu dieser Person keine Filme oder Serien vor der Kamera.</div>
+{% else %}
+    <div class="filters darsteller__werkzeuge">
+        <div class="toggle" role="group" aria-label="Art">
+            <button type="button" data-art="alle" aria-pressed="true">Alles <span class="toggle__zahl" data-zahl="alle">{{ zahlen.alle }}</span></button>
+            <button type="button" data-art="movie" aria-pressed="false">Filme <span class="toggle__zahl" data-zahl="movie">{{ zahlen.filme }}</span></button>
+            <button type="button" data-art="series" aria-pressed="false">Serien <span class="toggle__zahl" data-zahl="series">{{ zahlen.serien }}</span></button>
+        </div>
+        <div class="toggle" role="group" aria-label="Bestand">
+            <button type="button" data-bestand="alle" aria-pressed="true">Alle</button>
+            <button type="button" data-bestand="vorhanden" aria-pressed="false">Im Bestand <span class="toggle__zahl" data-zahl="vorhanden">{{ zahlen.vorhanden }}</span></button>
+            <button type="button" data-bestand="fehlt" aria-pressed="false">Fehlt <span class="toggle__zahl" data-zahl="fehlt">{{ zahlen.fehlt }}</span></button>
+        </div>
+        {% if zahlen.klein %}
+            {# Ohne eigentliche Rolle stuende sonst nichts da: dann gleich an. #}
+            <div class="toggle" role="group" aria-label="Kurzauftritte">
+                <button type="button" id="darsteller-klein" aria-pressed="{{ zahlen.alle ? 'false' : 'true' }}"
+                        title="Ungenannt oder als Cameo im Film, höchstens zwei Folgen in einer Serie">Kurzauftritte <span class="toggle__zahl">{{ zahlen.klein }}</span></button>
+            </div>
+        {% endif %}
+        <label class="darsteller__sortierung">Sortierung
+            <select class="field" id="darsteller-sortierung">
+                <option value="neu">Neueste zuerst</option>
+                <option value="alt">Älteste zuerst</option>
+            </select>
+        </label>
+        <div class="toggle darsteller__ansicht" role="group" aria-label="Ansicht">
+            <button type="button" data-ansicht="poster" aria-pressed="{{ ansicht == 'poster' ? 'true' : 'false' }}">Poster</button>
+            <button type="button" data-ansicht="liste" aria-pressed="{{ ansicht == 'liste' ? 'true' : 'false' }}">Liste</button>
+        </div>
+    </div>
+
+    <div class="auswahlleiste darsteller__auswahl" id="darsteller-auswahl" hidden>
+        <strong id="darsteller-anzahl"></strong>
+        <label class="darsteller__sortierung" id="darsteller-staffeln" hidden>Bei Serien
+            <select class="field" id="darsteller-staffelwahl">
+                <option value="erste" {{ staffelwahl == 'erste' ? 'selected' }}>nur die erste Staffel</option>
+                <option value="neueste" {{ staffelwahl == 'neueste' ? 'selected' }}>nur die neueste Staffel</option>
+                <option value="alle" {{ staffelwahl == 'alle' ? 'selected' }}>alle Staffeln</option>
+            </select>
+        </label>
+        <span class="darsteller__luecke"></span>
+        <button class="btn btn--small" type="button" onclick="darstellerAuswahlAufheben()">Auswahl aufheben</button>
+        <button class="btn btn--small btn--primary" type="button" id="darsteller-los" onclick="darstellerAufnehmen(this)"></button>
+    </div>
+    <div class="note note--ok darsteller__meldung" id="darsteller-meldung" role="status" hidden></div>
+    <div class="empty" id="darsteller-leer" hidden>Für diese Auswahl gibt es keine Titel.</div>
+
+    <div class="grid darsteller__raster" id="darsteller-poster"{{ ansicht == 'liste' ? ' hidden' }}>
+        {% for t in titel %}
+            <div class="card darsteller__titel card--{{ t.zustand }}" data-schluessel="{{ t.art }}:{{ t.tmdb_id }}"
+                 data-art="{{ t.art }}" data-zustand="{{ t.zustand }}" data-jahr="{{ t.datum ?: (t.year ? t.year ~ '-12-31' : '9999') }}"
+                 data-klein="{{ t.klein ? 1 : 0 }}">
+                {% if t.href %}<a class="darsteller__bildlink" href="{{ url(t.href) }}">{% else %}<div class="darsteller__bildlink">{% endif %}
+                    <div class="card__art">
+                        <div class="card__empty{{ t.poster ? ' card__empty--erwartet' }}">{{ t.title }}</div>
+                        {% if t.poster %}
+                            <img class="bild--einblenden" src="{{ t.poster }}" alt="" loading="lazy" onload="this.classList.add('da')"
+                                 onerror="this.closest('.card__art').querySelector('.card__empty').classList.remove('card__empty--erwartet'); this.remove()">
+                        {% endif %}
+                        <span class="card__badge">{{ t.art == 'series' ? 'Serie' : 'Film' }}</span>
+                        {% if t.zustand == 'vorhanden' %}<div class="card__bar card__bar--done"><span style="width:100%"></span></div>{% endif %}
+                    </div>
+                {% if t.href %}</a>{% else %}</div>{% endif %}
+                <div class="card__title">{{ t.title }}</div>
+                {%- set unter = _self.unterzeile(t)|trim %}
+                <div class="card__sub">{{ t.year ?: 'ohne Termin' }}{{ unter ? ' · ' ~ unter }}</div>
+                <div class="card__sub darsteller__rolle">{{ t.rolle ? 'als ' ~ t.rolle : ' ' }}</div>
+                {{ _self.zustand(t, is_manager) }}
+            </div>
+        {% endfor %}
+    </div>
+
+    {# Die Jahrzehnte als Zwischenzeilen setzt das Skript: sie haengen von der
+       Sortierung und vom Filter ab. #}
+    <div class="tafel tafel--breit darsteller__liste" id="darsteller-liste"{{ ansicht == 'poster' ? ' hidden' }}>
+        <div class="darsteller__zeilen" id="darsteller-zeilen">
+            {% for t in titel %}
+                <div class="row darsteller__zeile" data-schluessel="{{ t.art }}:{{ t.tmdb_id }}" data-art="{{ t.art }}"
+                     data-zustand="{{ t.zustand }}" data-jahr="{{ t.datum ?: (t.year ? t.year ~ '-12-31' : '9999') }}"
+                     data-jahrzehnt="{{ t.jahrzehnt }}" data-klein="{{ t.klein ? 1 : 0 }}">
+                    <span class="mark mark--{{ t.zustand == 'vorhanden' ? 'complete' : (t.zustand == 'laedt' ? 'downloading' : 'missing') }}"></span>
+                    <span class="darsteller__jahr">{{ t.year ?: '–' }}</span>
+                    {% if t.href %}
+                        <a class="darsteller__zeilentitel" href="{{ url(t.href) }}">{{ t.title }}</a>
+                    {% else %}
+                        <span class="darsteller__zeilentitel">{{ t.title }}</span>
+                    {% endif %}
+                    <span class="darsteller__zeilenrolle">{{ t.rolle ? 'als ' ~ t.rolle }}</span>
+                    {%- set unter = _self.unterzeile(t)|trim %}
+                    <span class="darsteller__zeilenart">{{ t.art == 'series' ? 'Serie' : 'Film' }}{{ unter ? ' · ' ~ unter }}</span>
+                    <span class="darsteller__zeilenzustand">{{ _self.zustand(t, is_manager) }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+{% include '_darsteller_js.twig' %}
+{% include '_farbe.twig' %}
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends 'base.twig' %}
+{% import '_pager.twig' as blatt %}
+{% block title %}Verlauf – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="head">
+    <h1>Verlauf</h1>
+    <span class="head__count">{{ pager.gesamt }} {{ pager.gesamt == 1 ? 'Eintrag' : 'Einträge' }}</span>
+</div>
+
+<div class="filters">
+    <div class="toggle">
+        <a href="{{ url('/verlauf') }}" aria-current="{{ event == '' ? 'true' : 'false' }}">Alles</a>
+        <a href="{{ url('/verlauf?typ=grabbed') }}" aria-current="{{ event == 'grabbed' ? 'true' : 'false' }}">Geholt</a>
+        <a href="{{ url('/verlauf?typ=download_folder_imported') }}" aria-current="{{ event == 'download_folder_imported' ? 'true' : 'false' }}">Importiert</a>
+        <a href="{{ url('/verlauf?typ=download_failed') }}" aria-current="{{ event == 'download_failed' ? 'true' : 'false' }}">Fehlgeschlagen</a>
+    </div>
+</div>
+
+{% if events is empty %}
+    <div class="empty"><strong>Noch nichts passiert.</strong>Hier steht später, was geholt und importiert wurde.</div>
+{% else %}
+<div class="rows">
+    {% for entry in events %}
+        <div class="row">
+            <span class="mark {{ entry.event_type == 'download_folder_imported' ? 'mark--complete' : (entry.event_type == 'download_failed' ? 'mark--missing' : 'mark--upgradable') }}"></span>
+            <span class="row__title">
+                {% if entry.item_id %}
+                    <a href="{{ url('/eintrag/' ~ entry.item_id) }}">{{ entry.item_title }}</a>
+                {% endif %}
+                {% if entry.season is not null %}
+                    <span class="sub">S{{ '%02d'|format(entry.season) }}E{{ '%02d'|format(entry.episode) }}</span>
+                {% endif %}
+                <br><span class="release">{{ entry.source_title }}</span>
+            </span>
+            <span class="chip">{{ entry.quality|default('—') }}</span>
+            <span class="row__meta">{{ {
+                'grabbed': 'geholt', 'download_folder_imported': 'importiert',
+                'download_failed': 'fehlgeschlagen'
+            }[entry.event_type]|default(entry.event_type) }}</span>
+            <span class="row__when">{{ entry.occurred_at|datum('d.m. H:i') }}</span>
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
+{{ blatt.leiste(pager, url('/verlauf') ~ '?' ~ (event ? 'typ=' ~ event ~ '&' : '')) }}
+
+{% endblock %}

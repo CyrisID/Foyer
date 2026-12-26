@@ -1,0 +1,51 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Kalender – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: ''} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+
+{# Bis 0.8.38 unter Allgemein, Film- und Serientermine dort als Auswahl mit
+   ja und nein. #}
+<form method="post" action="{{ url('/einstellungen/kalender') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="eyebrow">Film- und Serientermine im Kalender</div>
+    <p class="dim" style="font-size:.82rem;margin:-.2rem 0 0">
+        Kinostarts und digitale Veröffentlichungen von Filmen, dazu Serienstarts: neue Serien und
+        neue Staffeln hoch bewerteter Serien — alles, was <em>nicht</em> im Bestand ist.
+    </p>
+    <details class="mehr">
+        <summary>Mehr dazu</summary>
+        <p>Der digitale Termin ist der brauchbare: ab ihm führt den Film auch ein Indexer.
+           Geholt wird je Monat das Beliebteste, täglich über die Aufgabe
+           <span class="release">UpcomingReleases</span>.</p>
+    </details>
+    <div class="felder" style="margin-top:.9rem">
+        {{ f.schalter('kalender_filmtermine', 'Filmtermine', werte.kalender_filmtermine|default('1') == '1') }}
+        {{ f.schalter('kalender_serienstarts', 'Serienstarts', werte.kalender_serienstarts|default('1') == '1') }}
+    </div>
+
+    <div class="eyebrow">Zeitraum</div>
+    <div class="felder">
+        {{ f.feld('kalender_region', 'Region', werte.kalender_region|default('DE'),
+                  'Länderkürzel für die Filmtermine; sie unterscheiden sich je Land') }}
+        {{ f.feld('kalender_tage', 'Tage voraus', werte.kalender_tage|default('180'),
+                  'wie weit der Kalender nach vorn blickt; 180 ist ein halbes Jahr') }}
+    </div>
+
+    <div class="eyebrow">Auswahl</div>
+    <div class="felder">
+        {{ f.feld('kalender_je_monat', 'Je Monat', werte.kalender_je_monat|default('10'),
+                  'so viele nimmt jeder Lauf je Monat und Art auf, die beliebtesten zuerst') }}
+        {{ f.feld('kalender_beliebtheit', 'Mindestbeliebtheit', werte.kalender_beliebtheit|default('5'),
+                  'TMDB-Wert, darunter nie — auch nicht in einem ruhigen Monat') }}
+        {{ f.feld('kalender_bewertung', 'Mindestbewertung', werte.kalender_bewertung|default('7.5'),
+                  'TMDB-Bewertung, ab der eine neue Staffel einer laufenden Serie erscheint') }}
+    </div>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+{% endblock %}

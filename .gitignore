@@ -1,0 +1,9 @@
+/vendor/
+/config/config.php
+/var/cache/*
+/var/log/*
+/var/backup/*
+/var/installed.lock
+!/var/cache/.gitkeep
+!/var/log/.gitkeep
+/var/umwandlung.lock

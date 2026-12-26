@@ -1,0 +1,21 @@
+{# Die Fehlerseite am Telefon, im Gerüst der Handyansicht.
+
+   Bis 0.8.18 gab es sie nur in der Schreibtischfassung: am Telefon stand die
+   Seitenleiste quer über dem Inhalt, und die Seite liess sich seitlich
+   verschieben. Ohne Anmeldung bleibt es bei der schlichten Fassung, das
+   Gerüst hier setzt einen Benutzer voraus. #}
+{% extends user is defined and user ? 'handy/base.twig' : 'bare.twig' %}
+{% set seitentitel = code %}
+{% block title %}{{ code }} – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt">
+    <div class="empty" style="margin:2rem 1rem">
+        <strong>{{ message }}</strong>
+        <a href="{{ url('/') }}">Zurück zur Übersicht</a>
+    </div>
+</div>
+{% endblock %}
+
+{# Ohne Anmeldung das schlichte Gerüst, mit dem Inhalt der Schreibtischfassung. #}
+{% block content %}{{ block('content', 'error.twig') }}{% endblock %}

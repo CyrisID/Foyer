@@ -1,0 +1,65 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Allgemein – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: ''} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+
+{# Metadaten, Kalender und Umwandlung haben seit 0.8.39 eigene Reiter. #}
+<form method="post" action="{{ url('/einstellungen/allgemein') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="eyebrow">Diese Instanz</div>
+    <div class="felder">
+        {{ f.feld('instance_name', 'Name', werte.instance_name|default('Foyer'),
+                  'steht in der Seitenleiste, im Titel und in Benachrichtigungen') }}
+    </div>
+
+    <div class="eyebrow">Beschaffung</div>
+    <div class="felder">
+        {{ f.feld('minimum_age_minutes', 'Mindestalter in Minuten', werte.minimum_age_minutes|default('0'),
+                  'ganz frische Beiträge sind oft noch unvollständig verteilt', 'number') }}
+        {{ f.feld('retention_days', 'Vorhaltezeit in Tagen', werte.retention_days|default('0'),
+                  '0 heißt: keine Grenze', 'number') }}
+    </div>
+    {{ f.schalter('rss_sync_enabled', 'RSS-Abruf aktiv',
+                  werte.rss_sync_enabled == '1', 'holt alle 15 Minuten die Neuzugänge der Indexer') }}
+
+    <div class="eyebrow">Dateien</div>
+    <div class="felder">
+        {{ f.feld('recycle_bin_path', 'Papierkorb', werte.recycle_bin_path|default(''),
+                  'leer lassen heißt: ersetzte Dateien werden gelöscht', 'text', 'C:\\Foyer\\Papierkorb') }}
+        {{ f.feld('recycle_bin_days', 'Aufbewahrung in Tagen', werte.recycle_bin_days|default('7'), '', 'number') }}
+        {{ f.feld('import_extra_files', 'Beidateien übernehmen', werte.import_extra_files|default('srt,sub,idx,ass'),
+                  'Endungen mit Komma getrennt, etwa Untertitel') }}
+    </div>
+
+    {# Wie viel ins Protokoll soll. Der Vorgabewert ist die mittlere Stufe: sie
+       haelt fest, was Foyer getan hat, ohne jede Abfrage mitzuschreiben. #}
+    <div class="eyebrow">Protokoll</div>
+    <div class="felder">
+        <div class="feld">
+            <label for="logstufe">Stufe</label>
+            <select class="field" id="logstufe" name="log_level">
+                <option value="betrieb" {{ werte.log_level|default('ausfuehrlich') == 'betrieb' ? 'selected' }}>
+                    Betrieb — nur Fehler und Warnungen</option>
+                <option value="ausfuehrlich" {{ werte.log_level|default('ausfuehrlich') == 'ausfuehrlich' ? 'selected' }}>
+                    Ausführlich — dazu, was Foyer getan hat</option>
+                <option value="debug" {{ werte.log_level|default('ausfuehrlich') == 'debug' ? 'selected' }}>
+                    Debug — dazu jede Abfrage samt Antwort</option>
+            </select>
+            <span class="feld__hinweis">wie viel unter System mitgeschrieben wird</span>
+        </div>
+    </div>
+    <details class="mehr">
+        <summary>Mehr zum Protokoll</summary>
+        <p>Debug ist zum Fehlersuchen da und nicht für den Dauerbetrieb: dabei kommt jede Abfrage an einen
+           Indexer mit ihrer Antwort ins Protokoll. Aufgeräumt wird täglich — Debug-Zeilen nach zwei Tagen,
+           alles andere nach dreissig.</p>
+    </details>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends 'tv/base.twig' %}
+{% block title %}Stand – {{ app_name }}{% endblock %}
+{# Eine Anzeige, die man stehen lässt: alle zwanzig Sekunden neu. #}
+{% block koerper %}data-tv-auffrischen="20"{% endblock %}
+
+{% block inhalt %}
+<section class="tv-reihe">
+    <h2 class="tv-reihe__kopf">Downloads <span>{{ items|length }}</span></h2>
+    {% if items is empty %}
+        <div class="tv-leer" style="margin:24px 0 40px">
+            <strong>Nichts unterwegs.</strong>
+            Neue Downloads erscheinen hier von selbst.
+        </div>
+    {% else %}
+        <div class="tv-zeilen">
+            {% for entry in items %}
+                <div class="tv-zeile" tabindex="0" data-tv-id="download-{{ entry.id }}">
+                    <span class="tv-punkt tv-punkt--{{ entry.status == 'downloading' ? 'downloading'
+                        : (entry.status in ['failed', 'warning'] ? 'missing' : 'unaired') }}"></span>
+                    <div class="tv-zeile__text">
+                        <div class="tv-zeile__titel">{{ entry.item_title|default(entry.title) }}</div>
+                        <div class="tv-zeile__sub">
+                            {{- {'downloading': 'lädt', 'queued': 'wartet', 'paused': 'angehalten',
+                                 'completed': 'fertig, wird importiert', 'warning': 'mit Anmerkung',
+                                 'failed': 'fehlgeschlagen'}[entry.status]|default(entry.status) }}
+                            {{- entry.quality ? ' · ' ~ entry.quality }}
+                            {{- entry.size ? ' · ' ~ entry.size|filesize }}
+                            {{- entry.episodes ? ' · ' ~ entry.episodes -}}
+                        </div>
+                        {% if entry.status == 'downloading' and entry.size > 0 %}
+                            <div class="tv-balken"><i style="width:{{ ((entry.size - entry.size_left) / entry.size * 100)|round }}%"></i></div>
+                        {% endif %}
+                        {% if entry.status_message %}
+                            <div class="tv-zeile__hinweis">{{ entry.status_message }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+</section>
+
+<section class="tv-reihe">
+    <h2 class="tv-reihe__kopf">Aufgaben</h2>
+    <div class="tv-zeilen" id="aufgaben">
+        <div class="tv-zeile__sub">wird geladen</div>
+    </div>
+</section>
+{% endblock %}
+
+{% block skript %}
+<script src="{{ url('/assets/js/tv-warteschlange.js') }}?v={{ app_version }}"
+        data-url-api-activity="{{ url('/api/activity') }}"></script>
+{% endblock %}

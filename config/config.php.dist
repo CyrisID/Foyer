@@ -1,0 +1,30 @@
+<?php
+// Nach config/config.php kopieren und anpassen. Die Kopie ist von der
+// Versionsverwaltung ausgenommen. Wer den Installer benutzt, braucht diese
+// Datei nicht: er schreibt config.php selbst.
+return [
+    'db' => [
+        'host'     => '127.0.0.1',
+        'port'     => 3306,
+        'name'     => 'foyer',
+        'user'     => 'foyer',
+        'password' => '',
+    ],
+    'app' => [
+        'name'      => 'Foyer',
+        'url_base'  => '',           // z. B. '/foyer', wenn nicht in der Site-Wurzel
+        'timezone'  => 'Europe/Berlin',
+        'locale'    => 'de',
+        'debug'     => false,
+    ],
+    'paths' => [
+        // Ohne ffprobe fehlen nur Codec, Aufloesung und Tonsprachen einer
+        // importierten Datei. Gesucht wird auch im Ordner tools neben dem
+        // Programm; dann kann der Eintrag leer bleiben.
+        'ffprobe' => 'C:\\inetpub\\wwwroot\\foyer\\tools\\ffprobe.exe',
+    ],
+    'worker' => [
+        'tick_seconds'      => 5,    // Pause zwischen zwei Durchlaeufen
+        'max_runtime_hours' => 24,   // danach beendet sich der Worker, der Dienst startet ihn neu
+    ],
+];

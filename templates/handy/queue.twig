@@ -1,0 +1,86 @@
+{% extends 'handy/base.twig' %}
+{% set seitentitel = 'Warteschlange' %}
+{% block title %}Warteschlange – {{ app_name }}{% endblock %}
+
+{% block skript %}
+<script src="{{ url('/assets/js/handy-warteschlange.js') }}?v={{ app_version }}"
+        data-url-warteschlange="{{ url('/warteschlange/') }}"
+        data-url-aufgabe="{{ url('/aufgabe/') }}"></script>
+{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.4rem">
+    {# Dieselben beiden Wege wie am Schreibtisch. Gerade wenn ein Auftrag
+       haengt, will man sie dort haben, wo man gerade ist — und das ist oft
+       das Telefon. #}
+    {% if is_manager %}
+        <div class="tafel__zeile" style="margin:0 1rem .6rem">
+            <button class="btn btn--small"
+                    onclick="aufgabe(this, 'CheckDownloads', 'Abgleichen')">Abgleichen</button>
+            <button class="btn btn--small"
+                    onclick="aufgabe(this, 'ProcessImports', 'Importieren')">Importieren</button>
+            {% if gescheiterte > 0 %}
+                <button class="btn btn--small"
+                        onclick="foyerPost('{{ url('/warteschlange-aufraeumen') }}').then(r => r && location.reload())">
+                    {{ gescheiterte }} Gescheiterte entfernen</button>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if items is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Nichts unterwegs.</strong>
+            Neue Downloads erscheinen hier von selbst.
+        </div>
+    {% else %}
+        {# Hier führt nicht das Poster, sondern der Fortschritt: bei einer
+           Staffel sind zehn Kacheln mit demselben Bild nutzlos. #}
+        {% for entry in items %}
+            <div class="zeile">
+                <div class="zeile__kopf">
+                    <span class="mark mark--{{ entry.status == 'downloading' ? 'downloading' : 'queued' }}"></span>
+                    <div style="min-width:0;flex:1">
+                        <strong>{{ entry.item_title|default(entry.title) }}</strong>
+                        <span class="zeile__sub">
+                            {{- entry.quality|default('unbekannt') }}
+                            {{- entry.size ? ' · ' ~ entry.size|filesize -}}
+                            {{- entry.episodes ? ' · ' ~ entry.episodes }}
+                        </span>
+                    </div>
+                </div>
+
+                {# Aus Groesse und Rest, wie am Schreibtisch. Hier stand
+                   «entry.progress», und das liefert die Abfrage nicht: der
+                   Balken erschien nie. #}
+                {% if entry.status == 'downloading' and entry.size > 0 %}
+                    <div class="balken"><i style="width:{{ ((entry.size - entry.size_left) / entry.size * 100)|round }}%"></i></div>
+                {% endif %}
+
+                {% if entry.status_message %}
+                    <div class="zeile__hinweis">{{ entry.status_message }}</div>
+                    {# Liegt keine Videodatei im Ablageordner, ist das Archiv
+                       meist verschlüsselt — dann will man das Kennwort sehen. #}
+                    {% if entry.kennwort_frage %}
+                        <div class="zeile__hinweis dim">
+                            {%- if entry.unpack_password -%}
+                                Kennwort: <code>{{ entry.unpack_password }}</code>
+                            {%- else -%}
+                                kein Kennwort übergeben
+                            {%- endif -%}
+                        </div>
+                    {% endif %}
+                {% endif %}
+
+                {% if is_manager %}
+                    <div class="zeile__knoepfe">
+                        <button class="btn btn--small btn--danger" type="button"
+                                data-id="{{ entry.id }}"
+                                data-titel="{{ entry.item_title|default(entry.title) }}"
+                                onclick="ausWarteschlange(this)">Aus der Warteschlange nehmen</button>
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}

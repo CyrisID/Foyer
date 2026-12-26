@@ -1,0 +1,43 @@
+{# Die Staffelauswahl. Wird von «Entdecken» und von der Detailseite
+   eingebunden — von dort aus laesst sich eine schon aufgenommene Serie
+   nachtraeglich aendern, was vorher gar nicht ging. #}
+{# Die Staffelauswahl. Steht ausserhalb der Tabelle, damit sie ueber allem
+   liegt und nicht in einer Zelle klemmt. #}
+<div class="blende" id="blende" hidden>
+    <div class="wahl" role="dialog" aria-label="Staffeln auswählen">
+        <div class="wahl__kopf">
+            <img id="wposter" alt="" hidden>
+            <div style="flex:1;min-width:0">
+                <h2 class="wahl__titel" id="wtitel"></h2>
+                <div class="wahl__quelle" id="wquelle"></div>
+                <div class="wahl__schnell">
+                    {# Diese beiden stehen zuerst und nur dann da, wenn der Klick von
+                       einer bestimmten Folge kam. Wer «Testserie S03E12» anklickt, meint
+                       meistens nicht acht Staffeln. #}
+                    <button class="btn btn--small" type="button" data-schnell="nur-folge" id="wnurfolge" hidden></button>
+                    <button class="btn btn--small" type="button" data-schnell="nur-staffel" id="wnurstaffel" hidden></button>
+                    <button class="btn btn--small" type="button" data-schnell="alle">Alles</button>
+                    <button class="btn btn--small" type="button" data-schnell="neueste">Nur neueste Staffel</button>
+                    <button class="btn btn--small" type="button" data-schnell="erschienen">Nur Erschienenes</button>
+                    <button class="btn btn--small" type="button" data-schnell="nichts">Nichts</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="wahl__liste" id="wliste"></div>
+
+        <div class="wahl__fuss">
+            <span class="wahl__bilanz" id="wbilanz"></span>
+            <span style="flex:1"></span>
+            <button class="btn btn--small" type="button" onclick="auswahlSchliessen()">Abbrechen</button>
+            <button class="btn btn--primary btn--small" type="button" id="waufnehmen">Aufnehmen</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url('/assets/js/staffelwahl.js') }}?v={{ app_version }}"
+        data-url-entdecken-staffeln="{{ url('/entdecken/staffeln') }}"
+        data-darfhinzufuegen="{{ (darfHinzufuegen|default(false) or is_manager) ? 'true' : 'false' }}"
+        data-url-entdecken-serie="{{ url('/entdecken/serie') }}"
+        data-url-eintrag="{{ url('/eintrag/') }}"
+        data-url-antraege="{{ url('/antraege') }}"></script>

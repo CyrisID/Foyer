@@ -1,0 +1,246 @@
+{% extends 'handy/base.twig' %}
+{% import 'handy/_kachel.twig' as k %}
+{% set aufwertung = aufwertung|default(false) %}
+{% set seitentitel = aufwertung ? 'Unter Wunschqualität' : 'In Bearbeitung' %}
+{% block title %}{{ seitentitel }} – {{ app_name }}{% endblock %}
+
+{% block skript %}
+<script src="{{ url('/assets/js/handy-fehlt.js') }}?v={{ app_version }}"
+        data-url-folge="{{ url('/folge/') }}"
+        data-url-eintrag="{{ url('/eintrag/') }}"></script>
+{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.2rem">
+    {# Der Titel steht in der Kopfzeile; hier nur noch, wie viele es sind. #}
+    <p class="head__count" style="margin:.5rem 1rem .6rem">{{ pager.gedeckelt ? 'mehr als ' }}{{ pager.gesamt }} {{ pager.gesamt == 1 ? 'Eintrag' : 'Einträge' }}</p>
+
+    {% if units is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            {% if aufwertung %}
+                <strong>Alles hat seine Wunschqualität.</strong>
+                Hier steht, was vorliegt, aber in einer schlechteren Fassung als gewünscht.
+            {% else %}
+                <strong>Nichts in Bearbeitung.</strong>
+                Alles, was überwacht wird und schon erschienen ist, liegt vor.
+            {% endif %}
+        </div>
+    {% else %}
+        {# Hier führt nicht das Poster, sondern die Folge: bei einer Serie sind
+           zehn Kacheln mit demselben Bild nutzlos. Deshalb eine Liste mit
+           kleinem Bild, wie bei den Dateien auf der Detailseite. #}
+        {% if aufwertung %}
+            {# Dieselben Wege wie am Schreibtisch: gesucht wird von Hand, und
+               was gut genug ist, laesst sich behalten. Geloescht wird auch hier
+               nichts. #}
+            <div class="tafel__zeile" style="margin:0 1rem .6rem">
+                {% if is_manager and not ausgenommen|default(false) %}
+                    <button class="btn btn--small"
+                            onclick="foyerPost('{{ url('/aufgabe/SearchUpgrades') }}').then(r => r && alert('Suche läuft im Hintergrund.'))">Alles suchen</button>
+                {% endif %}
+                {% if ausgenommen|default(false) %}
+                    <a class="btn btn--small" href="{{ url('/unter-wunsch') }}">zurück zur Liste</a>
+                {% elseif ausgenommen_zahl|default(0) > 0 %}
+                    <a class="btn btn--small" href="{{ url('/unter-wunsch') }}?ausgenommen=1">{{ ausgenommen_zahl }} ausgenommen</a>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {# Drei Abschnitte wie am Rechner, in derselben Reihenfolge. #}
+{% if not aufwertung and laufend|default([]) is not empty %}
+    <div class="dtl__titel">Läuft gerade</div>
+
+    {% for e in laufend %}
+        {% set anteil = e.size > 0 ? ((e.size - e.size_left) / e.size * 100)|round : 0 %}
+        <div class="dtl__datei">
+            <span class="mark mark--{{ e.status in ['failed', 'warning'] ? 'missing' : 'downloading' }}"
+                  style="--fill: {{ anteil }}%"></span>
+            <div style="min-width:0;flex:1">
+                <strong>{{ e.item_title|default(e.title) }}</strong>
+                <span>
+                    {{- e.episodes ? e.episodes ~ ' · ' }}
+                    {{- (e.size - e.size_left)|filesize }} / {{ e.size|filesize }}
+                </span>
+                {% if e.status_message %}
+                    <div class="zeile__hinweis">{{ e.status_message }}</div>
+                {% endif %}
+                {% if e.status in ['warning', 'failed'] and e.password_source and not (e.status == 'warning' and e.hindernis) %}
+                    <div class="zeile__hinweis dim">
+                        {%- if e.unpack_password -%}
+                            Kennwort: <code>{{ e.unpack_password }}</code>
+                        {%- else -%}
+                            kein Kennwort übergeben
+                        {%- endif -%}
+                    </div>
+                {% endif %}
+            </div>
+            {# Der Ladestand gehört an den Rand, wo am Telefon der Daumen liegt
+               und der Blick beim Durchscrollen hängenbleibt: eine Zahl, groß
+               genug zum Lesen, darunter der Zustand in einem Wort. #}
+            <div class="stand">
+                <strong>{{ e.size > 0 ? anteil ~ ' %' : '—' }}</strong>
+                <span>{% if e.status == 'warning' and e.hindernis %}wartet{% else %}{{ {
+                    'queued': 'wartet', 'downloading': 'lädt', 'paused': 'pausiert',
+                    'completed': 'fertig', 'warning': 'Hinweis', 'failed': 'gescheitert'
+                }[e.status]|default(e.status) }}{% endif %}</span>
+            </div>
+        </div>
+    {% endfor %}
+
+    <div class="dtl__titel" style="margin-top:1.2rem">Steht an</div>
+{% endif %}
+
+{# Pausierte verschwinden sonst spurlos: keine Datei, kein Eintrag, kein
+   Hinweis. #}
+{% if not aufwertung and pausierte_anzahl > 0 and not pausiert %}
+    <a class="dtl__datei" href="{{ url('/fehlt?pausiert=1') }}">
+        <span class="mark mark--missing"></span>
+        <div style="min-width:0;flex:1">
+            <strong>{{ pausierte_anzahl }}
+                {{- pausierte_anzahl == 1 ? ' Eintrag ist' : ' Einträge sind' }} pausiert</strong>
+            <span>fehlen, werden aber nicht gesucht — ansehen</span>
+        </div>
+    </a>
+{% endif %}
+
+{# Ein Eintrag ohne eine einzige Folge erzeugt hier keine Zeile: die Seite
+   rechnet über Einheiten. #}
+{% if not aufwertung and ohne_folgen_anzahl|default(0) > 0 and not pausiert and not kommend %}
+    <a class="dtl__datei" href="{{ url('/bestand?type=ohne-folgen') }}">
+        <span class="mark mark--missing"></span>
+        <div style="min-width:0;flex:1">
+            <strong>{{ ohne_folgen_anzahl }}
+                {{- ohne_folgen_anzahl == 1 ? ' Eintrag hat' : ' Einträge haben' }} keine Folgenliste</strong>
+            <span>wird deshalb nie gesucht — ansehen</span>
+        </div>
+    </a>
+{% endif %}
+
+{# Was im Kalender vorgemerkt wurde, ist künftig — und fiel sonst aus jeder
+   Liste dieser Seite heraus. #}
+{% if not aufwertung and kommende_anzahl|default(0) > 0 and not pausiert and not kommend %}
+    <a class="dtl__datei" href="{{ url('/fehlt?kommend=1') }}">
+        <span class="mark mark--missing"></span>
+        <div style="min-width:0;flex:1">
+            <strong>{{ kommende_anzahl }}
+                {{- kommende_anzahl == 1 ? ' Titel wartet' : ' Titel warten' }} auf den Termin</strong>
+            <span>wird erst ab Erscheinen gesucht — ansehen</span>
+        </div>
+    </a>
+{% endif %}
+
+{% for u in units %}
+            {% if aufwertung and is_manager %}
+                <div class="dtl__datei" style="align-items:center">
+                    <span class="mark mark--upgradable"></span>
+                    <div style="min-width:0;flex:1">
+                        <a href="{{ url('/eintrag/' ~ u.item_id) }}"><strong>{{ u.item_title }}</strong></a>
+                        <span>
+                            {%- if u.season is not null -%}
+                                S{{ '%02d'|format(u.season) }}E{{ '%02d'|format(u.episode) }}
+                            {%- else -%}
+                                Film
+                            {%- endif -%}
+                            {%- if u.vorhanden %} · {{ u.vorhanden }} → {{ u.wunsch }}{% endif -%}
+                        </span>
+                    </div>
+                    {% if ausgenommen|default(false) %}
+                        <button class="btn btn--small" data-id="{{ u.item_id }}"
+                                onclick="aufwertungAn(this)">Wieder</button>
+                    {% else %}
+                        <button class="btn btn--small" data-unit="{{ u.id }}"
+                                onclick="aufwertungAus(this)">Behalten</button>
+                    {% endif %}
+                </div>
+            {% else %}
+            {# Läuft ein Download, zeigt der Balken, wie weit er ist — «lädt»
+               allein sagt nichts darüber, ob es zwei Minuten oder zwei Stunden
+               dauert. #}
+            {% set anteil = u.dl_groesse > 0
+                ? ((u.dl_groesse - u.dl_rest) / u.dl_groesse * 100)|round
+                : 50 %}
+            <a class="dtl__datei" href="{{ url('/eintrag/' ~ u.item_id) }}">
+                {% if u.queued > 0 %}
+                    <span class="mark mark--downloading" style="--fill: {{ anteil }}%"></span>
+                {% else %}
+                    <span class="mark mark--{{ aufwertung ? 'upgradable'
+                        : (u.air_date and u.air_date > today ? 'unaired' : 'missing') }}"></span>
+                {% endif %}
+                <div>
+                    <strong>{{ u.item_title }}</strong>
+                    <span>
+                        {%- if u.season is not null -%}
+                            S{{ '%02d'|format(u.season) }}E{{ '%02d'|format(u.episode) }}
+                            {{- u.title ? ' · ' ~ u.title }}
+                        {%- else -%}
+                            Film
+                        {%- endif -%}
+                        {%- if u.queued > 0 and u.dl_groesse > 0 %}
+                            · {{ (u.dl_groesse - u.dl_rest)|filesize }} / {{ u.dl_groesse|filesize }}
+                        {%- endif -%}
+                        {#- Warum es nicht weitergeht — am Telefon knapp.
+
+                            Vier Fälle, nicht zwei: «noch nie gesucht» ist einer
+                            davon und erzeugte vorher gar keinen Text. Dann stand
+                            in der Zeile nur «Film», und man wusste nicht, ob
+                            Foyer gerade sucht, nichts gefunden hat oder den
+                            Eintrag schlicht noch nicht angefasst hat. -#}
+                        {#- Ein Grund ohne Suchzeitpunkt ist kein «noch nicht
+                            gesucht»: so steht eine zurückgestellte Suche da,
+                            samt Uhrzeit des nächsten Versuchs. Am Schreibtisch
+                            galt das schon. -#}
+                        {%- if u.queued == 0 -%}
+                            {%- if not u.last_search and not u.last_search_reason %} · noch nicht gesucht
+                            {%- elseif u.last_search_reason %} ·
+                                {{- u.last_search and u.last_search_found > 0 ? ' ' ~ u.last_search_found ~ ' Treffer, ' : ' ' }}
+                                {{- u.last_search_reason }}
+                            {%- elseif u.last_search_found == 0 %} · nichts gefunden
+                            {%- else %} · {{ u.last_search_found }} Treffer
+                            {%- endif -%}
+                        {%- endif -%}
+                        {{ u.air_date ? ' · ' ~ u.air_date|datum('d.m.Y') }}
+                        {%- if aufwertung and u.vorhanden %} · {{ u.vorhanden }} → {{ u.wunsch }}{% endif -%}
+                    </span>
+                </div>
+                {% if u.queued > 0 and u.dl_groesse > 0 %}
+                    <div class="stand">
+                        <strong>{{ anteil }} %</strong>
+                        <span>lädt</span>
+                    </div>
+                {% endif %}
+            </a>
+            {% endif %}
+        {% endfor %}
+
+        {% if pager.seiten > 1 %}
+            <div class="mehrladen">
+                {% if pager.seite > 1 %}<a class="btn" href="{{ blaettern }}seite={{ pager.seite - 1 }}">zurück</a>{% endif %}
+                <span class="dim">{{ pager.seite }} / {{ pager.seiten }}</span>
+                {% if pager.seite < pager.seiten %}<a class="btn" href="{{ blaettern }}seite={{ pager.seite + 1 }}">weiter</a>{% endif %}
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+
+{% if not aufwertung and erledigt|default([]) is not empty %}
+    <div class="dtl__titel" style="margin-top:1.2rem">Erledigt · letzte 7 Tage</div>
+
+    {% for h in erledigt %}
+        <div class="dtl__datei">
+            <span class="mark mark--{{ h.event_type == 'download_folder_imported' ? 'ok' : 'missing' }}"></span>
+            <div style="min-width:0;flex:1">
+                <strong>{{ h.item_title }}</strong>
+                <span>
+                    {%- if h.season is not null %}S{{ '%02d'|format(h.season) }}E{{ '%02d'|format(h.episode) }} · {% endif -%}
+                    {{ {'download_folder_imported': 'importiert', 'grabbed': 'geholt',
+                        'download_failed': 'gescheitert'}[h.event_type]|default(h.event_type) }}
+                    · {{ h.occurred_at|datum('d.m. H:i') }}
+                </span>
+            </div>
+        </div>
+    {% endfor %}
+
+    <a class="btn btn--small" href="{{ url('/verlauf') }}" style="margin-top:.6rem">Ganzen Verlauf ansehen</a>
+{% endif %}
+
+{% endblock %}

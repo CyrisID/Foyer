@@ -1,0 +1,49 @@
+{% extends 'handy/base.twig' %}
+{% import 'handy/_kachel.twig' as k %}
+{% set seitentitel = 'Filme & Serien' %}
+{% block title %}Filme & Serien – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.2rem">
+    {# Filter als wischbare Knöpfe statt als Auswahlfeld: ein Tippen statt
+       zweier, und man sieht ohne Öffnen, was zur Wahl steht. #}
+    <div class="streifen">
+        {% set filter = [
+            {'w': '',            't': 'Alle'},
+            {'w': 'type=movie',  't': 'Filme'},
+            {'w': 'type=series', 't': 'Serien'},
+            {'w': 'type=offen',  't': 'Fehlt noch'},
+            {'w': 'type=zulauf', 't': 'Zulauf'}
+        ] %}
+        {% for f in filter %}
+            <a class="{{ (type ? 'type=' ~ type : '') == f.w ? 'an' }}"
+               href="{{ url('/bestand') }}{{ f.w ? '?' ~ f.w }}">{{ f.t }}</a>
+        {% endfor %}
+    </div>
+
+    {% if items is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Nichts gefunden.</strong> Für eine andere Auswahl oben umschalten.
+        </div>
+    {% else %}
+        <div class="raster">
+            {% for r in items %}
+                {{ k.kachel(r.images|poster('w185'), r.title, r.year,
+                            url('/eintrag/' ~ r.id)) }}
+            {% endfor %}
+        </div>
+
+        {% if pager.seiten > 1 %}
+            <div class="mehrladen">
+                {% if pager.seite > 1 %}
+                    <a class="btn" href="?seite={{ pager.seite - 1 }}{{ type ? '&type=' ~ type }}">zurück</a>
+                {% endif %}
+                <span class="dim">{{ pager.seite }} / {{ pager.seiten }}</span>
+                {% if pager.seite < pager.seiten %}
+                    <a class="btn" href="?seite={{ pager.seite + 1 }}{{ type ? '&type=' ~ type }}">weiter</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

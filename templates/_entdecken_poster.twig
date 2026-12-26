@@ -1,0 +1,21 @@
+{#
+    Poster je Treffer unter Entdecken, am Schreibtisch und am Telefon.
+
+    Jedes Bild steht in einem Element .werkbild mit data-werk; alle Treffer
+    desselben Werks tragen denselben Schluessel. Was der Server schon wusste
+    (Bestand, Zwischenspeicher), steht als data-bild oder data-stand="keins"
+    daran. Den Rest holt dieses Skript in Schueben zu sechs Werken nach und
+    setzt das Bild an jeden Treffer des Werks: ein Abruf je Werk, nicht je
+    Release. Bis dahin schimmert der Platz; er steht fest, damit nichts springt.
+
+    Im Fehlerfall still, anders als foyerPost: ein fehlendes Poster ist keine
+    Meldung wert, dann bleibt der Platzhalter.
+
+    Seit 0.8.17 kommen mit dem Poster Titel und Jahr des Werks («angaben»).
+    Am Schreibtisch nennt der Kopf eines Werkblocks zuerst den Namen aus dem
+    Release (data-werk-titel, data-werk-jahr); sobald TMDB den richtigen
+    kennt, steht der da. Am Telefon gibt es solche Stellen nicht.
+#}
+<script id="entd-poster" type="application/json">{{ poster_offen_json|default('{}')|raw }}</script>
+<script src="{{ url('/assets/js/entdecken-poster.js') }}?v={{ app_version }}"
+        data-url-entdecken-poster="{{ url('/entdecken/poster') }}"></script>

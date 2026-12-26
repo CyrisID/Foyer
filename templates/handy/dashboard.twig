@@ -1,0 +1,129 @@
+{% extends 'handy/base.twig' %}
+{% import 'handy/_kachel.twig' as k %}
+{% block title %}{{ app_name }}{% endblock %}
+
+{# Das Szenenbild, ersatzweise das Poster. «szene» und «poster» als Felder
+   gab es nie — die Bilder stecken in images, und der Filter nimmt als dritten
+   Parameter, welches gemeint ist. #}
+{% set heldbild = held
+    ? (held.images|poster('w780', 'backdrop') ?: held.images|poster('w500'))
+    : null %}
+
+{% block inhalt %}
+{% if held %}
+    {# Das Titelbild läuft unter der Kopfzeile durch und blendet nach unten in
+       den Hintergrund aus — daher die negative Marge und der Verlauf. #}
+    <div class="held">
+        {% if heldbild %}<img src="{{ heldbild }}" alt="">{% endif %}
+        <div class="held__text">
+            <div class="held__titel">{{ held.title }}</div>
+            <div class="held__chips">
+                {% if held.year %}<span>{{ held.year }}</span>{% endif %}
+                <span>{{ held.media_type == 'series' ? 'Serie' : 'Film' }}</span>
+                {% if held.qualitaet %}<span>{{ held.qualitaet }}</span>{% endif %}
+            </div>
+            <div class="held__knoepfe">
+                <a class="btn btn--primary" href="{{ url('/eintrag/' ~ held.id) }}">Details</a>
+                {% if is_manager %}
+                    <button class="btn" type="button"
+                            onclick="foyerPost('{{ url('/eintrag/' ~ held.id ~ '/suchen') }}')
+                                     .then(r => r &amp;&amp; (this.textContent = 'wird gesucht'))">
+                        Alles suchen</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+<div class="h__inhalt">
+    {% if dienst_still %}
+        <div class="note note--warn h__hinweis">
+            <strong>Der Hintergrunddienst meldet sich seit {{ dienst_still }} nicht.</strong>
+            Solange er steht, ruhen Downloads, Import und Suche.
+            {% if is_admin %}<a class="note__weg" href="{{ url('/system') }}">Zur Systemseite</a>{% endif %}
+        </div>
+    {% endif %}
+
+    {% if laufend is not empty %}
+        <section class="reihe">
+            <div class="reihe__kopf"><h2>Läuft gerade</h2>
+                {% if is_manager %}<a href="{{ url('/warteschlange') }}">alle</a>{% endif %}</div>
+            <div class="reihe__band">
+                {% for q in laufend %}
+                    {{ k.kachel(q.images|poster('w185'), q.title, 'lädt',
+                                is_manager or q.item_id is null ? url('/warteschlange') : url('/eintrag/' ~ q.item_id),
+                                'laedt') }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if zuletzt is not empty %}
+        <section class="reihe">
+            <div class="reihe__kopf"><h2>Zuletzt hinzugekommen</h2>
+                <a href="{{ url('/bestand') }}">alle</a></div>
+            <div class="reihe__band">
+                {% for f in zuletzt %}
+                    {{ k.kachel(f.images|poster('w185'), f.title, f.year,
+                                url('/eintrag/' ~ f.item_id|default(f.id))) }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if inbearbeitung is not empty %}
+        <section class="reihe">
+            <div class="reihe__kopf"><h2>In Bearbeitung</h2>
+                {% if is_manager %}<a href="{{ url('/fehlt') }}">alle</a>{% endif %}</div>
+            <div class="reihe__band">
+                {% for f in inbearbeitung %}
+                    {{ k.kachel(f.images|poster('w185'), f.item_title, f.was, 
+                                url('/eintrag/' ~ f.item_id), 'fehlt') }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {# Seit 0.8.43 das Vorgemerkte wie «Demnächst im Programm» am Schreibtisch:
+       je Titel eine Kachel, eine Serie mit ihrer nächsten Folge. Vorher standen
+       hier die Filmtermine aus dem Kalender; die zeigt weiter der Kalender. #}
+    {% if vorgemerkt is not empty %}
+        <section class="reihe">
+            <div class="reihe__kopf"><h2>Demnächst</h2>
+                <a href="{{ url('/kalender') }}">Kalender</a></div>
+            <div class="reihe__band">
+                {% for v in vorgemerkt %}
+                    {% set termin = v.air_date|date('Y') == 'now'|date('Y') ? v.air_date|date('d.m.') : v.air_date|date('d.m.Y') %}
+                    {{ k.kachel(v.images|poster('w185'), v.item_title, 'ab ' ~ termin, url('/eintrag/' ~ v.item_id),
+                                v.season is not null ? 'serie' : null, null,
+                                v.season is not null ? 'S%02dE%02d'|format(v.season, v.episode) : null) }}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if zuletzt is empty and inbearbeitung is empty and vorgemerkt is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Noch nichts da.</strong>
+            Lies die Ordner ein oder nimm etwas unter «Entdecken» auf.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block skript %}
+<script>
+document.querySelectorAll('.kachel__plus').forEach(b => b.onclick = async e => {
+    e.preventDefault();
+    e.stopPropagation();
+    b.disabled = true;
+
+    const antwort = await foyerPost('{{ url('/kalender/vormerken') }}', { tmdb_id: b.dataset.tmdb });
+
+    if (!antwort) { b.disabled = false; return; }
+
+    b.textContent = '✓';
+    b.classList.add('kachel__plus--fertig');
+});
+</script>
+{% endblock %}

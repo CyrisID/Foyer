@@ -1,0 +1,48 @@
+{#
+    Eine Posterkachel. Überall gleich: Bild, Titel, kleine Zusatzzeile.
+
+    Das Kennzeichen sitzt auf dem Poster, nicht daneben — bei 104 Pixeln
+    Breite ist neben dem Bild kein Platz, an dem es noch lesbar wäre.
+#}
+{% macro kachel(bild, titel, sub, ziel, art, tmdb, etikett) %}
+    <a class="kachel" href="{{ ziel|default('#') }}">
+        <div class="kachel__bild {{ bild ? 'kachel__bild--erwartet' }}">
+            {% if bild %}
+                <img class="bild--einblenden" src="{{ bild }}" alt="" loading="lazy"
+                     onload="this.classList.add('da')"
+                     onerror="this.closest('.kachel__bild').classList.remove('kachel__bild--erwartet'); this.remove()">
+            {% endif %}
+            {% if art %}
+                {# «etikett» ersetzt nur die Aufschrift, die Farbe bleibt die der Art:
+                   unter «Demnächst» trägt eine Serie ihre nächste Folge. #}
+                <span class="kachel__art kachel__art--{{ art }}">{{ etikett|default({
+                    'kino': 'Kino', 'heim': 'Heimkino', 'serie': 'Folge',
+                    'fehlt': 'fehlt', 'da': 'da', 'laedt': 'lädt'
+                }[art]|default(art)) }}</span>
+            {% endif %}
+            {% if tmdb %}
+                <button class="kachel__plus" type="button" data-tmdb="{{ tmdb }}"
+                        aria-label="Vormerken">+</button>
+            {% endif %}
+        </div>
+        <div class="kachel__titel">{{ titel }}</div>
+        {% if sub %}<div class="kachel__sub">{{ sub }}</div>{% endif %}
+    </a>
+{% endmacro %}
+
+{#
+    Die zweite Zeile einer Datei oder Folge auf der Detailseite: was vorliegt,
+    sonst was gerade los ist. Vorher stand bei allem ohne Datei «unbekannt» —
+    auch bei einem Film, der gerade lädt. Das las sich wie ein Fehler.
+#}
+{% macro zustand(u) %}
+    {%- if u.file_id -%}
+        {{ u.quality|default('unbekannt') }}{{ u.size ? ' · ' ~ u.size|filesize }}
+    {%- elseif u.state == 'downloading' -%}
+        lädt{{ u.progress ? ' · ' ~ u.progress ~ ' %' }}
+    {%- elseif u.state == 'unaired' -%}
+        erscheint am {{ u.air_date|datum('d.m.Y') }}
+    {%- else -%}
+        fehlt
+    {%- endif -%}
+{% endmacro %}

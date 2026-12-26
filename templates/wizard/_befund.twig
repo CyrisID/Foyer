@@ -1,0 +1,26 @@
+{# Die Anzeige eines Prüfbefundes. Hier steht nur das Gerüst; die Zeilen baut
+   das Skript darunter aus der Antwort des Servers. #}
+<div class="befund" data-ziel="{{ ziel }}">
+
+    <div class="befund__leiste">
+        <button class="btn btn--primary" type="button" data-pruefen>Verbindung prüfen</button>
+        <span class="chip chip--ok" data-gelungen hidden>alles in Ordnung, <span data-dauer></span> ms</span>
+        <span class="chip chip--err" data-gescheitert hidden>es klemmt</span>
+        <button class="btn btn--small" type="button" data-protokoll hidden>Protokoll anzeigen</button>
+    </div>
+
+    <div data-ergebnis hidden>
+        <div class="rows befund__stufen"></div>
+
+        <div data-aufrufe hidden>
+            <div class="eyebrow">Was über die Leitung ging</div>
+            <p class="dim befund__hinweis">
+                Schlüssel und Kennwörter sind ersetzt, das Protokoll lässt sich also
+                gefahrlos weitergeben.
+            </p>
+            <div data-aufrufliste></div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url('/assets/js/assistent-befund.js') }}?v={{ app_version }}"></script>

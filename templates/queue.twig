@@ -1,0 +1,110 @@
+{% extends 'base.twig' %}
+{% block title %}Warteschlange – {{ app_name }}{% endblock %}
+
+{% block content %}
+
+{# Steht der Client, gehört das ganz oben hin: hier sieht man ja gerade nach,
+   warum nichts vorangeht. #}
+{% if stillstand %}
+    <div class="note note--warn">
+        <strong>{{ stillstand.name }} steht:</strong> {{ stillstand.grund }}.
+        Bei NZBGet hält auch eine laufende Reparatur die ganze Warteschlange an.
+        <button class="btn btn--small" style="margin-left:.6rem"
+                onclick="clientFortsetzen(this)">Fortsetzen</button>
+    </div>
+
+    <script>
+    async function clientFortsetzen(knopf) {
+        knopf.disabled = true;
+        knopf.textContent = 'läuft an';
+
+        if (await foyerPost('{{ url('/warteschlange-fortsetzen') }}')) {
+            location.reload();
+        } else {
+            knopf.disabled = false;
+            knopf.textContent = 'Fortsetzen';
+        }
+    }
+    </script>
+{% endif %}
+
+<div class="head">
+    <h1>Warteschlange</h1>
+    <span class="head__count">{{ items|length }} {{ items|length == 1 ? 'Auftrag' : 'Aufträge' }}</span>
+    <div class="head__tools">
+        <button class="btn btn--small" onclick="foyerPost('{{ url('/aufgabe/CheckDownloads') }}').then(() => location.reload())">Abgleichen</button>
+        <button class="btn btn--small" title="Fertige Downloads einräumen und wartende Importe sofort versuchen. Ein Entpacken, das auf Platz wartet, stößt Foyer selbst an, sobald genug frei ist."
+                onclick="foyerPost('{{ url('/aufgabe/ProcessImports') }}').then(() => location.reload())">Importieren</button>
+        {% if gescheiterte > 0 %}
+            <button class="btn btn--small"
+                    onclick="foyerPost('{{ url('/warteschlange-aufraeumen') }}').then(r => r && location.reload())">
+                {{ gescheiterte }} Gescheiterte entfernen</button>
+        {% endif %}
+    </div>
+</div>
+
+{% if items is empty %}
+    <div class="empty"><strong>Nichts unterwegs.</strong>Geholte Releases erscheinen hier, bis sie importiert sind.</div>
+{% else %}
+<div class="rows">
+    {% for entry in items %}
+        {% set percent = entry.size > 0 ? ((entry.size - entry.size_left) / entry.size * 100)|round : 0 %}
+        <div class="row">
+            <span class="mark {{ entry.status in ['failed', 'warning'] ? 'mark--missing' : 'mark--downloading' }}"
+                  style="--fill: {{ percent }}%"></span>
+            <span class="row__title">
+                {% if entry.item_title %}
+                    <a href="{{ url('/eintrag/' ~ entry.item_id) }}">{{ entry.item_title }}</a>
+                    {% if entry.episodes %}<span class="sub">{{ entry.episodes }}</span>{% endif %}
+                {% else %}
+                    <span class="dim">nicht zugeordnet</span>
+                {% endif %}
+                <br><span class="release">{{ entry.title }}</span>
+                {% if entry.status_message %}<br><span class="chip chip--warn">{{ entry.status_message }}</span>{% endif %}
+                {# Ein gescheiterter Auftrag ist eine Quittung, keine Aufgabe:
+                   das Release ist gesperrt, die Suche nach Ersatz läuft, und
+                   der Verlauf hat es festgehalten. Ohne diesen Satz sieht es
+                   aus, als warte hier etwas auf einen Handgriff. #}
+                {# Liegt keine Videodatei im Ablageordner, ist das Archiv
+                   meist verschlüsselt. Dann will man wissen, welches Kennwort
+                   mitging — und woher es kam: «aus der NZB» ist eine Angabe des
+                   Anbieters, «aus der Liste» ein Versuch auf gut Glück. #}
+                {# Ohne Vermerk gar nichts sagen: Aufträge von vor 1.9.0 haben
+                   keinen, und «kein Kennwort» wäre dann gelogen. #}
+                {% if entry.kennwort_frage %}
+                    <br><span class="sub">
+                        {%- if entry.unpack_password -%}
+                            Kennwort: <code class="release">{{ entry.unpack_password }}</code>
+                            ({{ {'nzb': 'aus der NZB-Datei', 'name': 'aus dem Releasenamen',
+                                 'liste': 'aus deiner Liste', 'indexer': 'vom Indexer',
+                                 'kopfzeile': 'aus der Kopfzeile des Indexers'}[entry.password_source]
+                                |default(entry.password_source) }})
+                        {%- else -%}
+                            Kein Kennwort übergeben — weder die NZB-Datei noch der Name nannte eines.
+                        {%- endif -%}
+                    </span>
+                {% endif %}
+
+                {% if entry.status == 'failed' %}
+                    <br><span class="sub">Release gesperrt, es wird nach Ersatz gesucht — die Zeile
+                    verschwindet von selbst.</span>
+                {% endif %}
+            </span>
+            <span class="chip">{{ entry.quality|default('unbekannt') }}</span>
+            <span class="row__meta">{% if entry.status == 'warning' and entry.hindernis %}
+                {{- entry.hindernis == 'entpackplatz' ? 'Entpacken wartet' : 'Import wartet' -}}
+            {% else %}{{ {
+                'queued': 'wartet', 'downloading': 'lädt', 'paused': 'pausiert',
+                'completed': 'fertig', 'warning': 'Hinweis', 'failed': 'fehlgeschlagen'
+            }[entry.status]|default(entry.status) }}{% endif %}</span>
+            <span class="row__size">{{ percent }} %</span>
+            <span class="row__size">{{ entry.size|filesize }}</span>
+            <span class="row__actions">
+                <button class="btn btn--small"
+                        onclick="if (confirm('Auftrag entfernen? Er wird auch beim Download-Client gelöscht, samt der geladenen Dateien.')) foyerPost('{{ url('/warteschlange/' ~ entry.id ~ '/entfernen') }}').then(() => location.reload())">Entfernen</button>
+            </span>
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

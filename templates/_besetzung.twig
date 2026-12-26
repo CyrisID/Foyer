@@ -1,0 +1,58 @@
+{#
+   Die Besetzung, waagerecht scrollbar.
+
+   Ausgelagert, weil sie an zwei Stellen steht: auf der Detailseite eines
+   Eintrags und in der Vorschau auf einen kommenden Film. Zweimal dasselbe
+   Markup zu pflegen heisst, dass es frueher oder spaeter auseinanderlaeuft.
+
+   Erwartet: besetzung (Liste mit name, rolle, bild, href, anzahl) und
+   mannschaft.
+
+   Jede Person fuehrt zu ihrer Darstellerseite. Die Zahl am Foto sagt, in wie
+   vielen Titeln des Bestands sie mitspielt; bei einem allein, diesem hier,
+   waere sie nur Rauschen.
+#}
+{% if besetzung is not empty %}
+    <div class="besetzung besetzung--kopf">
+        {% for person in besetzung %}
+            <a class="besetzung__person" href="{{ url(person.href) }}"
+               title="Alle Filme und Serien{{ person.anzahl > 1 ? ' · ' ~ person.anzahl ~ ' im Bestand' }}">
+                <div class="besetzung__foto">
+                    <div class="besetzung__bild {{ person.bild ? 'besetzung__bild--erwartet' }}">
+                        {% if person.bild %}
+                            <img class="bild--einblenden" src="{{ person.bild }}" alt="" loading="lazy"
+                                 onload="this.classList.add('da')"
+                                 onerror="this.closest('.besetzung__bild').classList.remove('besetzung__bild--erwartet'); this.remove()">
+                        {% endif %}
+                    </div>
+                    {% if person.anzahl > 1 %}
+                        <span class="besetzung__zahl" aria-label="{{ person.anzahl }} Titel im Bestand">{{ person.anzahl }}</span>
+                    {% endif %}
+                </div>
+                <div class="besetzung__name">{{ person.name }}</div>
+                {% if person.rolle %}<div class="besetzung__rolle">{{ person.rolle }}</div>{% endif %}
+            </a>
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% if mannschaft is not empty %}
+    {# Je Aufgabe eine Angabe mit allen Namen. Vorher stand die Aufgabe vor
+       jedem Namen einzeln: «Regie Anna Beispiel  Regie Bruno Beispiel». #}
+    {% set aufgaben = {} %}
+    {% for m in mannschaft %}
+        {% set aufgabe = {
+            'Director': 'Regie', 'Creator': 'Erfunden von',
+            'Screenplay': 'Drehbuch', 'Writer': 'Drehbuch'
+        }[m.aufgabe]|default(m.aufgabe|default('Stab')) %}
+        {% set namen = aufgaben[aufgabe]|default([]) %}
+        {% if m.name not in namen %}
+            {% set aufgaben = aufgaben|merge({(aufgabe): namen|merge([m.name])}) %}
+        {% endif %}
+    {% endfor %}
+    <div class="detail__mannschaft">
+        {% for aufgabe, namen in aufgaben %}
+            <span><span class="dim">{{ aufgabe }}</span> {{ namen|join(', ') }}</span>
+        {% endfor %}
+    </div>
+{% endif %}

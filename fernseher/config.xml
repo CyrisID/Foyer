@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Foyer auf dem Fernseher (Samsung, Tizen).
+
+  Die App ist nur der Weg zu Foyer: index.html prueft die Adresse und oeffnet
+  dann die Fernsehansicht des Servers. Deshalb darf sie zu jeder Adresse
+  navigieren (allow-navigation) und ins Netz (internet).
+
+  Mit allow-navigation gilt in der App eine strenge Standardrichtlinie: nur
+  Skripte und Stile aus Dateien, nichts Eingebettetes. Foyers Seiten bringen
+  eingebettete Skripte und Stile mit; die eigene Richtlinie unten erlaubt sie.
+  Was Foyer selbst zulaesst, legt weiterhin seine web.config fest.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://example.org/foyer/fernseher" version="1.0.2" viewmodes="maximized">
+    <tizen:application id="FoyerTVapp.Foyer" package="FoyerTVapp" required_version="3.0"/>
+    <content src="index.html"/>
+    <name>Foyer</name>
+    <icon src="icon.png"/>
+    <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+    <access origin="*" subdomains="true"/>
+    <tizen:allow-navigation>*</tizen:allow-navigation>
+    <tizen:content-security-policy>default-src *; script-src * 'unsafe-inline'; style-src * 'unsafe-inline'; img-src * data: blob:; font-src * data:; connect-src *; object-src 'none'</tizen:content-security-policy>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                   encryption="disable" install-location="auto"/>
+</widget>

@@ -1,0 +1,10 @@
+{#
+    Die kleinen Helfer fuer Anfragen, eingebunden von base.twig und
+    handy/base.twig.
+
+    Sie standen bis 0.8.12 in beiden Geruesten, und die Fassungen waren schon
+    auseinandergelaufen: nur die am Telefon fing einen Verbindungsabbruch ab,
+    am Schreibtisch endete er in einem unbehandelten Fehler ohne jede Meldung.
+#}
+<script src="{{ url('/assets/js/helfer.js') }}?v={{ app_version }}"
+        data-url-api-auftrag="{{ url('/api/auftrag/') }}"></script>

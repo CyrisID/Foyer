@@ -1,0 +1,51 @@
+{% extends 'handy/base.twig' %}
+{% set seitentitel = 'Über ' ~ app_name %}
+{% block title %}Über – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.6rem">
+    <p class="dim" style="font-size:.84rem;padding:0 1rem 1rem">
+        Foyer führt Filme und Serien an einem Ort zusammen. Die Daten dahinter
+        kommen aus fremden Quellen, und die gehören genannt.
+    </p>
+
+    <div class="eyebrow" style="padding-left:1rem">Woher die Daten kommen</div>
+
+    {% if tmdb %}
+        {# TMDB verlangt Logo und diesen Satz in einem «Über»-Bereich, und das
+           Logo weniger prominent als das eigene Zeichen. #}
+        <div class="nachweis" style="margin:0 1rem .6rem">
+            <img src="{{ url('/assets/tmdb.svg') }}" alt="The Movie Database" width="130" height="17">
+            <div class="nachweis__text">
+                This product uses the TMDB API but is not endorsed or certified by TMDB.
+            </div>
+        </div>
+    {% endif %}
+
+    {% if omdb %}
+        <div class="nachweis" style="margin:0 1rem .6rem">
+            <div class="nachweis__text">
+                <strong>OMDb</strong> — die IMDb-Bewertungen.
+                Foyer steht in keiner Verbindung zu IMDb.
+            </div>
+        </div>
+    {% endif %}
+
+    {% if plex %}
+        <div class="nachweis" style="margin:0 1rem .6rem">
+            <div class="nachweis__text">
+                <strong>Plex</strong> — Metadaten und Bilder aus der eigenen Installation.
+                Foyer ist kein Erzeugnis von Plex.
+            </div>
+        </div>
+    {% endif %}
+
+    {% if not tmdb and not omdb and not plex %}
+        <div class="empty" style="margin:1rem">
+            <strong>Keine fremde Quelle eingerichtet.</strong>
+        </div>
+    {% endif %}
+
+    <p class="dim" style="font-size:.72rem;padding:1rem">{{ app_name }} {{ app_version }}</p>
+</div>
+{% endblock %}

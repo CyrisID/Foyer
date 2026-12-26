@@ -1,0 +1,26 @@
+{# Unternavigation der Einstellungen. Zeigt nur, was die Rolle auch darf. #}
+{% set bereiche = is_admin ? {
+    'darstellung': ['Darstellung', '/einstellungen/darstellung'],
+    'allgemein':   ['Allgemein',   '/einstellungen/allgemein'],
+    'metadaten':   ['Metadaten',   '/einstellungen/metadaten'],
+    'kalender':    ['Kalender',    '/einstellungen/kalender'],
+    'medien':      ['Medien',      '/einstellungen/medien'],
+    'umwandlung':  ['Umwandlung',  '/einstellungen/umwandlung'],
+    'indexer':     ['Indexer',     '/einstellungen/indexer'],
+    'clients':     ['Download',    '/einstellungen/clients'],
+    'profile':     ['Profile',     '/einstellungen/profile'],
+    'formate':     ['Formate',     '/einstellungen/formate'],
+    'plex':        ['Plex',        '/einstellungen/plex'],
+    'sicherheit':  ['Sicherheit',  '/einstellungen/sicherheit'],
+    'benutzer':    ['Benutzer',    '/einstellungen/benutzer'],
+    'fernseher':   ['Fernseher',   '/einstellungen/fernseher']
+} : {
+    'darstellung': ['Darstellung', '/einstellungen/darstellung'],
+    'fernseher':   ['Fernseher',   '/einstellungen/fernseher']
+} %}
+
+<div class="subnav">
+    {% for schluessel, eintrag in bereiche %}
+        <a href="{{ url(eintrag[1]) }}" aria-current="{{ bereich == schluessel ? 'true' : 'false' }}">{{ eintrag[0] }}</a>
+    {% endfor %}
+</div>

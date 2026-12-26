@@ -1,0 +1,24 @@
+{# Die Zustandszeile. Ein Makro, damit Detail, Fehlbestand, Kalender und
+   Anträge garantiert dieselbe Darstellung benutzen. #}
+
+{% macro mark(state, progress) %}
+    <span class="mark mark--{{ state }}"
+          {% if state == 'downloading' %}style="--fill: {{ progress|default(0) }}%"{% endif %}
+          title="{{ {
+              'complete':    'Wunschqualität erreicht',
+              'upgradable':  'vorhanden, aufwertbar',
+              'missing':     'fehlt',
+              'unaired':     'noch nicht gesendet',
+              'downloading': 'lädt gerade'
+          }[state]|default(state) }}"></span>
+{% endmacro %}
+
+{% macro legend() %}
+    <div class="legend">
+        <span><span class="mark mark--complete"></span>Wunschqualität erreicht</span>
+        <span><span class="mark mark--upgradable"></span>vorhanden, aufwertbar</span>
+        <span><span class="mark mark--missing"></span>fehlt</span>
+        <span><span class="mark mark--downloading" style="--fill:50%"></span>lädt gerade</span>
+        <span><span class="mark mark--unaired"></span>noch nicht gesendet</span>
+    </div>
+{% endmacro %}

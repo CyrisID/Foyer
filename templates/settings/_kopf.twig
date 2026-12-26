@@ -1,0 +1,7 @@
+{# Der Kopf jeder Einstellungsseite: Überschrift, eine Zeile dazu, die Reiter.
+   Stand bis 0.8.29 auf zwölf Seiten einzeln. #}
+<div class="head">
+    <h1>Einstellungen</h1>
+    {% if zeile %}<span class="head__count">{{ zeile }}</span>{% endif %}
+</div>
+{% include 'settings/_nav.twig' %}

@@ -1,0 +1,71 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Benutzer – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: benutzer|length ~ ' ' ~ (benutzer|length == 1 ? 'Konto' : 'Konten')} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+{% if fehler %}<div class="note note--err">{{ fehler }}</div>{% endif %}
+
+<table class="list list--eng">
+    <thead><tr><th>Konto</th><th>Rolle</th><th class="list__num">Anträge</th><th>Zuletzt angemeldet</th><th></th></tr></thead>
+    <tbody>
+    {% for konto in benutzer %}
+        <tr>
+            <td>
+                <strong>{{ konto.display_name|default(konto.username) }}</strong>
+                <span class="dim">{{ konto.username }}</span>
+            </td>
+            <td class="list__frei">
+                <span class="chip {{ konto.role == 'admin' ? 'chip--beam' }}">
+                    {{ {'admin': 'Administrator', 'manager': 'Verwalter', 'requester': 'Antragsteller'}[konto.role] }}
+                </span>
+                {% if konto.auto_approve %}<span class="chip chip--ok">selbst freigebend</span>{% endif %}
+                {% if konto.request_limit is not null %}<span class="chip">max. {{ konto.request_limit }}/Monat</span>{% endif %}
+            </td>
+            <td class="list__num">{{ konto.antraege }}</td>
+            <td class="dim">{{ konto.last_login ? konto.last_login|datum('d.m.Y H:i') : 'noch nie' }}</td>
+            <td class="list__frei" style="text-align:right">
+                <button class="btn btn--small" type="button" onclick="bearbeiten({{ konto|json_encode }})">Bearbeiten</button>
+                <button class="btn btn--small" type="button"
+                        onclick="entfernen(this, '{{ url('/einstellungen/benutzer/' ~ konto.id) }}', 'Konto ' + {{ konto.username|json_encode }} + ' entfernen?')">Entfernen</button>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<div class="eyebrow" id="formular-kopf">Neues Konto</div>
+
+<form method="post" action="{{ url('/einstellungen/benutzer') }}" class="tafel" id="konto-formular">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    <input type="hidden" name="id" value="">
+
+    <div class="felder">
+        {{ f.feld('username', 'Benutzername', '', 'Buchstaben, Ziffern, Punkt, Strich, Unterstrich') }}
+        {{ f.feld('display_name', 'Anzeigename', '') }}
+        {{ f.feld('password', 'Kennwort', '', 'mindestens zehn Zeichen; beim Bearbeiten leer lassen heißt unverändert', 'password') }}
+        <div class="feld">
+            <label for="f-role">Rolle</label>
+            <select class="field" id="f-role" name="role">
+                <option value="requester">Antragsteller</option>
+                <option value="manager">Verwalter</option>
+                <option value="admin">Administrator</option>
+            </select>
+            <span class="feld__hinweis">Verwalter gibt Anträge frei und stößt Suchen an</span>
+        </div>
+        {{ f.feld('request_limit', 'Anträge je Monat', '', 'leer heißt unbegrenzt', 'number') }}
+    </div>
+
+    {{ f.schalter('auto_approve', 'Anträge sofort freigeben', false,
+                  'ohne Umweg über die Freigabe') }}
+
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="submit">Speichern</button>
+        <button class="btn" type="button" onclick="zuruecksetzen()">Neues Konto</button>
+    </div>
+</form>
+
+<script src="{{ url('/assets/js/einstellungen-benutzer.js') }}?v={{ app_version }}"></script>
+{% endblock %}

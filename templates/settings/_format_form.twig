@@ -1,0 +1,51 @@
+{#
+    Ein Format: Name, Begriffe, und was es jedem Profil wert ist.
+
+    Die Punkte stehen im selben Formular, weil sie ohne das Format nichts
+    bedeuten — zwei getrennte Masken fuer eine Sache waeren zwei Wege, dieselbe
+    Aenderung halb zu machen.
+#}
+<form class="tafel" method="post" action="{{ url('/einstellungen/formate') }}">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    {% if format %}<input type="hidden" name="id" value="{{ format.id }}">{% endif %}
+
+    <div class="felder">
+        <div class="feld">
+            <label for="name-{{ format.id|default('neu') }}">Name</label>
+            <input class="field" id="name-{{ format.id|default('neu') }}" name="name"
+                   value="{{ format.name|default('') }}" placeholder="Deutsche Tonspur" required>
+        </div>
+        <div class="feld" style="grid-column: span 2">
+            <label for="begriffe-{{ format.id|default('neu') }}">Begriffe, durch Komma getrennt</label>
+            <input class="field" id="begriffe-{{ format.id|default('neu') }}" name="begriffe"
+                   value="{{ format.begriffe|default('') }}" placeholder="german, deutsch, ger.dl" required>
+            <span class="feld__hinweis">Gross- und Kleinschreibung spielt keine Rolle</span>
+        </div>
+    </div>
+
+    <label class="uebergabe" style="margin-top:.7rem">
+        <input type="checkbox" name="negiert" value="1" {{ format.negiert|default(false) ? 'checked' }}>
+        <span>Umgekehrt: trifft, wenn <strong>keiner</strong> der Begriffe vorkommt</span>
+    </label>
+
+    <div class="eyebrow" style="margin-top:1rem">Punkte je Profil</div>
+    <div class="felder">
+        {% for p in profile %}
+            <div class="feld">
+                <label for="punkte-{{ format.id|default('neu') }}-{{ p.id }}">{{ p.name }}</label>
+                <input class="field" type="number" step="1"
+                       id="punkte-{{ format.id|default('neu') }}-{{ p.id }}"
+                       name="punkte_{{ p.id }}"
+                       value="{{ format.punkte[p.id]|default(0) }}">
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="submit">{{ format ? 'Speichern' : 'Anlegen' }}</button>
+        {% if format %}
+            <button class="btn" type="button"
+                    onclick="formatLoeschen(this, {{ format.id }}, {{ format.name|json_encode }})">Entfernen</button>
+        {% endif %}
+    </div>
+</form>

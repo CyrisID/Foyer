@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="{{ prefs.theme|default('auto') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="icon" href="{{ url('/favicon.ico') }}?v={{ app_version }}" sizes="any">
+    <link rel="stylesheet" href="{{ url('/assets/app.css') }}?v={{ app_version }}">
+</head>
+{# Für Seiten ohne Anmeldung, etwa eine Fehlerseite. Keine Navigation, aber
+   dasselbe Licht und derselbe Schriftzug. #}
+<body class="bare">
+<main class="main">
+    <a class="bare__marke" href="{{ url('/') }}">
+        <img class="logo--dark" src="{{ url('/assets/logo-klein.webp') }}" loading="lazy" alt="{{ app_name }}">
+        <img class="logo--light" src="{{ url('/assets/logo-light.png') }}" loading="lazy" alt="{{ app_name }}">
+    </a>
+    {% block content %}{% endblock %}
+</main>
+</body>
+</html>

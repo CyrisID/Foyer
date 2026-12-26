@@ -1,0 +1,104 @@
+{% extends 'base.twig' %}
+{% block title %}{{ titel }} – {{ app_name }}{% endblock %}
+
+{#
+   Ein Termin, den es im Bestand noch nicht gibt.
+
+   Im Kalender liess sich ein solcher Eintrag nur vormerken; anklicken ging
+   nicht, weil es keine Seite gab, auf die man haette zeigen koennen. Man sah
+   ein Poster, einen Titel und ein Datum und musste blind entscheiden.
+
+   Gezeigt wird nur, was ohnehin schon in der Tabelle steht. Nichts wird dafuer
+   nachgeladen.
+#}
+
+{% block content %}
+<div class="head">
+    <h1>{{ titel }}</h1>
+    <span class="head__count">noch nicht im Bestand</span>
+</div>
+
+<div class="vorschau">
+    <div class="vorschau__bild">
+        {% if bild %}
+            <img src="{{ bild }}" alt="" loading="lazy">
+        {% else %}
+            <span class="vorschau__ohne"></span>
+        {% endif %}
+    </div>
+
+    <div class="vorschau__text">
+        {% if original and original != titel %}
+            <div class="dim" style="font-size:.84rem;margin-bottom:.6rem">{{ original }}</div>
+        {% endif %}
+
+        <div class="tafel__zeile" style="margin-top:0">
+            {% for t in termine %}
+                <span class="chip chip--brass">{{ t.art }}: {{ t.datum|datum }}</span>
+            {% endfor %}
+            {% if laufzeit %}
+                <span class="chip">{{ (laufzeit // 60) }} h {{ laufzeit % 60 }} min</span>
+            {% endif %}
+            {% for genre in genres|slice(0, 3) %}<span class="chip">{{ genre }}</span>{% endfor %}
+            {% if freigabe %}<span class="chip">{{ freigabe }}</span>{% endif %}
+            {% if wertung %}<span class="chip">{{ wertung }} bei TMDB</span>{% endif %}
+            {% if sprache %}<span class="chip">Original {{ sprache|upper }}</span>{% endif %}
+        </div>
+
+        {% if text %}
+            <p style="max-width:70ch;margin-top:1rem">{{ text }}</p>
+        {% else %}
+            <p class="dim" style="margin-top:1rem">
+                Zu diesem Film liegt noch keine Beschreibung vor.
+            </p>
+        {% endif %}
+
+        {# Dasselbe Stück wie auf der Detailseite eines Eintrags. #}
+        {% include '_besetzung.twig' %}
+
+        {% if unvollstaendig %}
+            <p class="dim" style="font-size:.8rem;margin-top:1rem">
+                Besetzung und Eckdaten liessen sich gerade nicht abrufen. Gezeigt wird,
+                was der nächtliche Terminabruf mitgebracht hat.
+            </p>
+        {% endif %}
+
+        <div class="tafel__fuss" style="margin-top:1.4rem">
+            {% if is_manager %}
+            {# Vormerken geht nur, was noch kommt. Ein Film von 2015 wird
+               aufgenommen und sofort gesucht — der Weg dahinter ist derselbe
+               wie bei einem Teil einer Reihe. #}
+            <button class="btn btn--primary" type="button" onclick="vormerken(this)">
+                {{ kommt_noch ? 'Vormerken und suchen' : 'Aufnehmen und suchen' }}</button>
+            <span class="feld__hinweis">
+                Foyer legt den Eintrag an, holt die Metadaten und sucht
+                {{ kommt_noch ? 'ab dem Termin selbsttätig' : 'sofort' }} danach.
+            </span>
+            {% else %}
+            {# Wer nur wünschen darf, sah hier denselben Knopf — und bekam beim
+               Drücken «Dafür fehlen dir die Rechte». Für diese Rolle ist der
+               Antrag der Weg, wie unter «Entdecken». #}
+            <button class="btn btn--primary" type="button" onclick="beantragen(this)">Anfragen</button>
+            <span class="feld__hinweis">
+                Der Wunsch geht an die Verwalter; nach der Freigabe sucht Foyer selbsttätig danach.
+            </span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{# Gehört der Film zu einer Reihe, ist «habe ich davon schon etwas» die
+   erste Frage — gerade bei einem angekündigten Teil. Dasselbe Stück wie auf
+   der Detailseite eines Eintrags. #}
+{% include '_reihe.twig' %}
+
+<script src="{{ url('/assets/js/vorschau.js') }}?v={{ app_version }}"
+        data-kommt-noch="{{ kommt_noch ? 'true' : 'false' }}"
+        data-url-kalender-vormerken="{{ url('/kalender/vormerken') }}"
+        data-url-reihe-aufnehmen="{{ url('/reihe/aufnehmen') }}"
+        data-tmdb-id="{{ tmdb_id }}"
+        data-titel="{{ titel|json_encode(15) }}"
+        data-url-eintrag="{{ url('/eintrag/') }}"
+        data-url-antraege="{{ url('/antraege') }}"
+        data-termine="{{ (termine is empty ? '' : termine[0].datum|slice(0, 4))|json_encode(15) }}"></script>
+{% endblock %}

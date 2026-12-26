@@ -1,0 +1,109 @@
+{% extends 'base.twig' %}
+{% block title %}Releases zu {{ item.title }} – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% set ziel = einheit ? url('/folge/' ~ einheit.id ~ '/releases') : url('/eintrag/' ~ item.id ~ '/releases') %}
+
+<div class="head">
+    <h1>Releases</h1>
+    <span class="head__count">
+        {{ item.title }}{% if einheit %} · S{{ '%02d'|format(einheit.season ?: 0) }}E{{ '%02d'|format(einheit.number ?: 0) }}{% endif %}
+    </span>
+</div>
+
+<form method="get" action="{{ ziel }}" class="tafel">
+    <input type="hidden" name="los" value="1">
+    <p style="margin-top:0">
+        Sucht bei allen Indexern und zeigt, was zurückkommt — auch das Abgelehnte, samt Grund.
+        Die selbsttätige Suche nimmt nur das Beste und schweigt über den Rest.
+    </p>
+    <div class="felder">
+        <div class="feld" style="flex:1">
+            <label for="q">Suchbegriff</label>
+            <input class="field" id="q" name="q" value="{{ begriff }}"
+                   placeholder="leer lassen heißt: Titel des Eintrags">
+        </div>
+        <div class="feld" style="align-self:end">
+            <button class="btn btn--primary" type="submit">Suchen</button>
+        </div>
+    </div>
+</form>
+
+{% for f in fehler %}
+    <div class="note note--err">{{ f }}</div>
+{% endfor %}
+
+{% if gesucht %}
+    {% if treffer is empty %}
+        <div class="note">
+            {% if verworfen == 1 %}
+                Ein Beitrag kam zurück, er passt aber nicht zu diesem Eintrag.
+            {% elseif verworfen > 1 %}
+                {{ verworfen }} Beiträge kamen zurück, aber keiner passt zu diesem Eintrag.
+            {% else %}
+                Kein Indexer hat etwas geliefert. Entweder gibt es den Beitrag nicht, oder der Titel
+                passt nicht zur Schreibweise beim Indexer — versuch einen anderen Suchbegriff.
+            {% endif %}
+            {% if begriff %}
+                Gesucht wurde nach <span class="release">{{ begriff }}</span> allein: ein eigener
+                Begriff ersetzt Titel, Jahr und Kennungen des Eintrags.
+            {% endif %}
+        </div>
+    {% else %}
+        {% set angenommen = treffer|filter(t => t.angenommen)|length %}
+        <div class="eyebrow">
+            {{ treffer|length }} gefunden, davon {{ angenommen }} verwendbar
+        </div>
+
+        <table class="list list--eng">
+            <thead>
+                <tr>
+                    <th></th><th>Release</th><th>Qualität</th><th>Größe</th>
+                    <th>Alter</th><th>Indexer</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for t in treffer %}
+                <tr class="{{ t.angenommen ? '' : 'zeile--abgelehnt' }}">
+                    <td><span class="mark {{ t.angenommen ? 'mark--complete' : 'mark--missing' }}"></span></td>
+                    <td class="list__frei">
+                        <span class="release">{{ t.titel }}</span>
+                        {% if t.gruende is not empty %}
+                            <span class="befund__rat">{{ t.gruende|join(' · ') }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ t.qualitaet }}</td>
+                    <td class="row__size">{{ t.groesse|filesize }}</td>
+                    <td class="dim">{{ t.alter is null ? '–' : t.alter ~ ' Tage' }}</td>
+                    <td class="dim" title="{{ t.auch_bei is empty
+                        ? 'nur bei diesem Indexer'
+                        : 'auch bei: ' ~ t.auch_bei|join(', ') }}">
+                        {{ t.indexer }}{% if t.auch_bei is not empty %}
+                            <span class="chip" style="margin-left:.3rem">+{{ t.auch_bei|length }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button class="btn btn--small {{ t.angenommen ? 'btn--primary' : '' }}" type="button"
+                                data-angebot="{{ t.angebot }}" data-tmdb="{{ t.tmdb_id }}" data-imdb="{{ t.imdb_id }}"
+                                onclick="holen(this)">Holen</button>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        <p class="dim" style="font-size:.82rem;margin-top:.8rem">
+            Auch Abgelehntes lässt sich holen. Der Grund steht dabei; wer ihn kennt, darf ihn
+            übergehen.
+        </p>
+    {% endif %}
+{% endif %}
+
+<div class="tafel__fuss" style="margin-top:1.5rem">
+    <a class="btn" href="{{ url('/eintrag/' ~ item.id) }}">Zurück zum Eintrag</a>
+    <span class="pruefung"></span>
+</div>
+
+<script src="{{ url('/assets/js/releases.js') }}?v={{ app_version }}"
+        data-einheit="{{ einheit ? url('/folge/' ~ einheit.id ~ '/release-holen') : url('/eintrag/' ~ item.id ~ '/release-holen') }}"></script>
+{% endblock %}

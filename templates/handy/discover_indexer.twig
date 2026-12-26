@@ -1,0 +1,152 @@
+{% extends 'handy/base.twig' %}
+{% set seitentitel = 'Entdecken' %}
+{% block title %}Entdecken – {{ app_name }}{% endblock %}
+
+{% block inhalt %}
+<div class="h__inhalt" style="padding-top:.4rem">
+    {# Das Suchfeld führt hier, nicht die Kopfzeile: auf dieser Seite ist es
+       die Hauptsache und nicht eine Nebenfunktion. #}
+    <form class="suchzeile" method="get" action="{{ url('/entdecken') }}">
+        <input class="field" type="search" name="q" value="{{ query|default('') }}"
+               placeholder="Titel suchen" aria-label="Titel beim Indexer suchen"
+               autocomplete="off" enterkeyhint="search">
+        <button class="btn btn--primary" type="submit">Suchen</button>
+    </form>
+
+    <div class="streifen">
+        {% for a in [{'w': '', 't': 'Alles'}, {'w': 'movie', 't': 'Filme'}, {'w': 'series', 't': 'Serien'}] %}
+            <a class="{{ (art|default('')) == a.w ? 'an' }}"
+               href="{{ url('/entdecken') }}?q={{ query|default('')|url_encode }}{{ a.w ? '&art=' ~ a.w }}{{ profil_id ? '&profil=' ~ profil_id }}">{{ a.t }}</a>
+        {% endfor %}
+    </div>
+
+    {% if profile|length > 1 %}
+        {# Ohne diese Wahl sucht Foyer immer mit dem Vorgabeprofil — man kann
+           dann nicht gezielt nach UHD suchen, obwohl genau das der Zweck des
+           Suchens ist. #}
+        <div class="profilstreifen">
+            <label for="suchprofil">Wunschqualität</label>
+            <select class="field" id="suchprofil"
+                    onchange="location.href = '{{ url('/entdecken') }}?q={{ query|default('')|url_encode }}{{ art ? '&art=' ~ art }}&amp;profil=' + this.value">
+                {% for p in profile %}
+                    <option value="{{ p.id }}" {{ p.id == profil_id ? 'selected' }}>{{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    {% endif %}
+
+    {# Was jeder Indexer beigetragen hat. «Kein Indexer hat etwas geliefert» sah
+       genauso aus wie «alles herausgefiltert» — und dann sucht man den Fehler
+       an der falschen Stelle. Am Schreibtisch steht das seit 0.66.0. #}
+    {% if query and auskunft is not empty %}
+        <div class="auskunft">
+            {% for a in auskunft %}
+                <span class="auskunft__zeile {{ a.meldung ? 'auskunft__zeile--fehler'
+                    : (a.beitraege == 0 ? 'auskunft__zeile--leer') }}">
+                    <strong>{{ a.indexer }}</strong>
+                    {% if a.meldung %}{{ a.meldung }}{% else %}{{ a.beitraege }}{% endif %}
+                </span>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if fehler is not empty %}
+        {# «fehler» ist eine LISTE — ein Eintrag je Indexer, der nicht
+           antwortet. Sie als Text auszugeben ergab «Array to string
+           conversion», und mit nur einem Indexer fiel es nie auf. Genau
+           derselbe Fehler wie bei auch_bei, zwei Zeilen weiter unten. #}
+        <div class="empty" style="margin:1rem">
+            <strong>{{ fehler|length == 1 ? 'Ein Indexer' : fehler|length ~ ' Indexer' }}
+                    antworten nicht.</strong>
+            {% for f in fehler %}<span class="zeile__hinweis">{{ f }}</span>{% endfor %}
+        </div>
+    {% elseif query is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Wonach suchst du?</strong>
+            Foyer fragt deine Indexer und zeigt, was es gibt.
+        </div>
+    {% elseif treffer is empty %}
+        <div class="empty" style="margin:2rem 1rem">
+            <strong>Nichts gefunden.</strong>
+            Vielleicht hilft ein kürzerer Suchbegriff.
+        </div>
+    {% else %}
+        {# Ein Treffer ist ein Release: Qualität, Sprache und Größe entscheiden.
+           Das Poster daneben sagt, welches Werk es ist (seit 0.8.16); es kommt
+           je Werk einmal und steht an jedem seiner Treffer (_entdecken_poster.twig). #}
+        {% for t in treffer %}
+            <div class="treffer">
+                <div class="treffer__kopf">
+                    <span class="werkbild treffer__poster" aria-hidden="true" data-werk="{{ t.werk|default('') }}"
+                          {%- if t.poster|default(null) %} data-bild="{{ t.poster }}"{% endif %}
+                          data-stand="{{ t.poster_stand|default('offen') }}"></span>
+                    <div class="treffer__inhalt">
+                        <div class="treffer__titel">{{ t.titel }}</div>
+                        {# Das Urteil. Ohne es steht ein französisches Release ohne
+                           Erklaerung in der Liste — seit nichts mehr stillschweigend
+                           weggeworfen wird, ist der Grund die halbe Auskunft. Als
+                           Zeile wie am Schreibtisch, nicht mehr als Chip: neben dem
+                           Poster ist «diese Qualität ist in deinem Profil nicht
+                           erlaubt» breiter als die Spalte. #}
+                        {% if t.urteiltext is defined %}
+                            <div class="treffer__warum treffer__warum--{{ t.urteil }}">{{ t.urteiltext }}</div>
+                        {% endif %}
+                        <div class="treffer__merkmale">
+                            {% if t.qualitaet %}<span class="chip">{{ t.qualitaet }}</span>{% endif %}
+                            {% for s in t.sprachen|default([]) %}<span class="chip">{{ s|upper }}</span>{% endfor %}
+                            {% if t.groesse %}<span class="dim">{{ t.groesse|filesize }}</span>{% endif %}
+                            {% if t.alter is not null %}<span class="dim">{{ t.alter }} Tage</span>{% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="treffer__fuss">
+                    {# auch_bei ist eine LISTE weiterer Indexer, keine Zeichenkette.
+                       Sie zu verketten ergab «Array to string conversion» — und
+                       fiel bei nur einem Indexer nie auf, weil die Liste dann
+                       leer ist. #}
+                    <span class="dim" title="{{ t.auch_bei is empty ? '' : 'auch bei: ' ~ t.auch_bei|join(', ') }}">
+                        {{- t.indexer }}
+                        {%- if t.auch_bei is not empty %} +{{ t.auch_bei|length }}{% endif -%}
+                    </span>
+                    {# «im Bestand» heisst: den TITEL gibt es schon — nicht
+                       diese Folge und nicht diese Fassung. Der Knopf verschwand
+                       deshalb genau dann, wenn man ihn braucht. #}
+                    {% if t.zustand|default(null) == 'vorhanden' %}
+                        <span class="chip chip--ok">im Bestand</span>
+                    {% elseif t.zustand|default(null) == 'laedt' %}
+                        <span class="chip chip--brass">lädt</span>
+                    {% elseif t.zustand|default(null) == 'vorgemerkt' %}
+                        <span class="chip">wird gesucht</span>
+                    {% elseif t.zustand|default(null) == 'pausiert' %}
+                        <span class="chip">pausiert</span>
+                    {% endif %}
+                    {# Der Knopf steht jedem offen, der angemeldet ist — was er
+                       tut, haengt von der Rolle ab. Vorher war er hinter
+                       «manager» versteckt: wer nur wuenschen darf, sah die
+                       Trefferliste, aber keinen Weg, etwas davon zu wollen.
+                       Am Schreibtisch ging das laengst, hier nicht. #}
+                    <button class="btn btn--primary btn--small" type="button"
+                            data-art="{{ t.media_type }}"
+                            data-titel="{{ t.erkannt|default(t.titel) }}"
+                            data-jahr="{{ t.jahr }}"
+                            data-angebot="{{ t.angebot }}"
+                            data-tmdb="{{ t.tmdb_id }}" data-imdb="{{ t.imdb_id }}" data-tvdb="{{ t.tvdb_id }}"
+                            data-staffel="{{ t.staffel }}" data-folgenr="{{ t.folgen_nr|default([])|first }}"
+                            onclick="aufnehmen(this)">
+                        {{ t.media_type == 'series' ? 'Staffeln' : 'Anfragen' }}</button>
+                </div>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+
+{% include '_staffelwahl.twig' %}
+{% endblock %}
+
+{% block skript %}
+<script src="{{ url('/assets/js/handy-entdecken.js') }}?v={{ app_version }}"
+        data-darfhinzufuegen="{{ darfHinzufuegen ? 'true' : 'false' }}"
+        data-url-bestand-hinzufuegen="{{ url('/bestand/hinzufuegen') }}"
+        data-url-antraege="{{ url('/antraege') }}"></script>
+{% if treffer is not empty %}{% include '_entdecken_poster.twig' %}{% endif %}
+{% endblock %}

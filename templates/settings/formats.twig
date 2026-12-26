@@ -1,0 +1,57 @@
+{% extends 'base.twig' %}
+{% block title %}Formate – {{ app_name }}{% endblock %}
+
+{#
+    Was die Qualitaetsstufe nicht sagt.
+
+    «WEBDL-2160p» kennt Aufloesung und Quelle, und damit hoert es auf. Ob eine
+    deutsche Tonspur dabei ist, ob sie synchronisiert oder original ist, ob
+    Atmos draufsteht: das steht im Namen. Ein Format gibt dem einen Namen, ein
+    Profil sagt, was es ihm wert ist.
+#}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: formate|length ~ ' ' ~ (formate|length == 1 ? 'Format' : 'Formate')} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+{% if fehler|default('') %}<div class="note note--err">{{ fehler }}</div>{% endif %}
+
+<p class="dim" style="font-size:.84rem;max-width:74ch">
+    Ein Format trifft, wenn einer seiner Begriffe im Releasenamen vorkommt. Die Begriffe
+    sind Textstücke, keine regulären Ausdrücke: ein falsch gesetzter Ausdruck fällt
+    niemandem auf, er passt einfach nie mehr. Achte darauf, dass sie wirklich so im Namen
+    stehen — <span class="release">german</span> trifft mehr als
+    <span class="release">german.dl</span>, weil zwischen beiden Teilen oft noch etwas steht.
+</p>
+
+{% for f in formate %}
+    <div class="eyebrow">{{ f.name }}</div>
+    {% include 'settings/_format_form.twig' with { 'format': f, 'profile': profile } %}
+{% endfor %}
+
+<div class="eyebrow">Neues Format</div>
+{% include 'settings/_format_form.twig' with { 'format': null, 'profile': profile } %}
+
+<div class="eyebrow">Wozu die Punkte</div>
+<p class="dim" style="font-size:.84rem;max-width:74ch">
+    Bei zwei Fassungen derselben Qualitätsstufe nimmt Foyer die mit der höheren Summe.
+    Negative Punkte drücken eine Fassung nach unten, ohne sie auszuschliessen. Wer sie
+    ganz heraushalten will, setzt am Profil eine Untergrenze: was darunter liegt, wird
+    abgelehnt, auch wenn die Auflösung stimmt.
+</p>
+
+<script>
+async function formatLoeschen(knopf, id, name) {
+    if (!confirm('Format «' + name + '» entfernen?\n\n'
+               + 'Die vergebenen Punkte gehen mit. An den Dateien ändert sich nichts.')) {
+        return;
+    }
+
+    knopf.disabled = true;
+
+    const antwort = await foyerPost('{{ url('/einstellungen/formate/') }}' + id);
+
+    if (antwort) location.reload(); else knopf.disabled = false;
+}
+</script>
+{% endblock %}

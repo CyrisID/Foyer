@@ -1,0 +1,105 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Metadaten – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: ''} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+
+{# Bis 0.8.38 unter Allgemein, dort vom Kalender in zwei Haelften geteilt.
+   Jetzt steht zu jeder Quelle beisammen, was zu ihr gehoert: ob sie bereit
+   ist, ihr Schluessel und ihr Pruefknopf. #}
+<form method="post" action="{{ url('/einstellungen/metadaten') }}" class="tafel">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="eyebrow">Woher die Metadaten kommen</div>
+    <div class="quellenraster">
+        <span></span>
+        <span class="quellenraster__kopf">Filme</span>
+        <span class="quellenraster__kopf">Serien</span>
+
+        <span class="quellenraster__zeile">Quelle</span>
+        <select class="field" id="q-film" name="metadata_provider_movie" aria-label="Quelle für Filme">
+            {% for schluessel, angabe in quellen %}
+                <option value="{{ schluessel }}"
+                        {{ werte.metadata_provider_movie|default('omdb') == schluessel ? 'selected' }}>{{ angabe.name }}</option>
+            {% endfor %}
+        </select>
+        <select class="field" id="q-serie" name="metadata_provider_series" aria-label="Quelle für Serien">
+            {% for schluessel, angabe in quellen %}
+                <option value="{{ schluessel }}"
+                        {{ werte.metadata_provider_series|default('omdb') == schluessel ? 'selected' }}>{{ angabe.name }}</option>
+            {% endfor %}
+        </select>
+
+        <span class="quellenraster__zeile">Rückfall</span>
+        <select class="field" id="r-film" name="metadata_fallback_movie" aria-label="Rückfall für Filme">
+            <option value="">keiner</option>
+            {% for schluessel, angabe in quellen %}
+                <option value="{{ schluessel }}"
+                        {{ werte.metadata_fallback_movie|default('') == schluessel ? 'selected' }}>{{ angabe.name }}</option>
+            {% endfor %}
+        </select>
+        <select class="field" id="r-serie" name="metadata_fallback_series" aria-label="Rückfall für Serien">
+            <option value="">keiner</option>
+            {% for schluessel, angabe in quellen %}
+                <option value="{{ schluessel }}"
+                        {{ werte.metadata_fallback_series|default('') == schluessel ? 'selected' }}>{{ angabe.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="quellenraster__hinweis">
+        <span class="feld__hinweis">Der Rückfall greift nur, wenn die erste Quelle keinen sicheren Treffer hatte.</span>
+        <details class="mehr">
+            <summary>Mehr zum Rückfall</summary>
+            <p>Gedacht für die Kombination Plex und TMDB: Plex kennt, was in der eigenen Bibliothek steht, ein
+               gerade entdeckter Titel steht dort naturgemäß noch nicht. Dieselbe Quelle wie oben oder eine ohne
+               Zugangsdaten wird übergangen.</p>
+        </details>
+    </div>
+
+    <div class="eyebrow">Zugänge</div>
+    {% set seiten = {'omdb': 'omdbapi.com', 'tmdb': 'themoviedb.org'} %}
+    <div class="zugaenge">
+        {% for schluessel, angabe in quellen %}
+            {% set bereit = (schluessel == 'omdb' and werte.omdb_api_key)
+                         or (schluessel == 'tmdb' and werte.tmdb_api_key)
+                         or (schluessel == 'plex' and werte.plex_enabled == '1' and werte.plex_host) %}
+            <div class="zugang">
+                <div class="zugang__quelle">
+                    <div class="zugang__name">
+                        <strong>{{ angabe.name }}</strong>
+                        <span class="chip{{ bereit ? ' chip--ok' }}">{{ bereit ? 'bereit' : 'fehlt' }}</span>
+                    </div>
+                    <span class="feld__hinweis">{{ angabe.hinweis }}</span>
+                </div>
+                <div class="feldreihe{{ angabe.schluesselnoetig ? '' : ' feldreihe--knopf' }}">
+                    {% if angabe.schluesselnoetig %}
+                        {% set gesetzt = attribute(werte, schluessel ~ '_api_key')|default('') %}
+                        {{ f.feld(schluessel ~ '_api_key', angabe.name ~ '-Schlüssel', '',
+                                  gesetzt ? 'hinterlegt, leer lassen heißt unverändert' : 'kostenlos auf ' ~ seiten[schluessel]|default(''),
+                                  'password', gesetzt ? '••••••••' : 'noch keiner hinterlegt') }}
+                    {% endif %}
+                    {% if schluessel == 'tmdb' %}
+                        <div class="feld feld--schmal">
+                            <label for="f-metadata_language">Sprache</label>
+                            <input class="field" id="f-metadata_language" name="metadata_language" type="text"
+                                   value="{{ werte.metadata_language|default('de-DE') }}">
+                            <span class="feld__hinweis">nur TMDB kennt andere Sprachen als Englisch</span>
+                        </div>
+                    {% endif %}
+                    <button class="btn btn--small" type="button"
+                            onclick="pruefeQuelle(this, '{{ schluessel }}')">{{ angabe.name }} prüfen</button>
+                    <span class="pruefung"></span>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+
+<script src="{{ url('/assets/js/einstellungen-pruefen.js') }}?v={{ app_version }}"
+        data-url-einstellungen-quelle-test="{{ url('/einstellungen/quelle-test') }}"></script>
+{% endblock %}

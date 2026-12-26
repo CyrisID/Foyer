@@ -1,0 +1,3292 @@
+/* Foyer · Oberfläche «Bandschleife»
+   ----------------------------------------------------------------------
+   Bild: die beiden Bänder aus dem F des Logos. Das obere ist cyan, das
+   untere läuft von Violett über Magenta nach Bernstein. Sie ziehen als Licht
+   hinter der Oberfläche vorbei, stehen gross im Kopf der Übersicht und auf
+   der Anmeldeseite, und sie kehren im Kleinen überall wieder: als schräge
+   Zustandsmarke, als Doppelstrich vor jeder Überschrift, als Verlauf im
+   Symbol des aktiven Menüpunkts, als schräger Fortschrittsbalken.
+
+   Flächen sind Glas: halb durchsichtig, weichgezeichnet, mit einer feinen
+   Kante. Die Navigation und die Kopfleiste schweben mit Abstand zum Rand.
+   Die Navigation lässt sich zu einer Leiste aus Symbolen einklappen; der
+   Zustand hängt am Konto (Einstellung «leiste_eingeklappt»).
+
+   Schrift: Archivo, Überschriften und Zahlen breit und schwer (wdth 125),
+   Release-Namen in JetBrains Mono.
+
+   Bewegung: bewegt wird nur transform und opacity, das läuft auf der
+   Grafikkarte. Einblendungen sind kurz, weil jede Seite neu geladen wird;
+   was dauerhaft läuft, läuft langsam. «Bewegung reduzieren» im
+   Betriebssystem schaltet alles ab.
+
+   Zwei Schemata aus einer Datei. Dunkel ist der Saal, hell ist das Foyer bei
+   Tag. Alles Farbige steht als Merkmal in :root — wer etwas hinzufügt, nimmt
+   ein Merkmal und keinen festen Wert, sonst fehlt es im anderen Schema.
+
+   Bauteil Nummer eins bleibt die Zustandszeile (.row) mit der Marke (.mark)
+   links. Sie trägt Detailseite, In Bearbeitung, Kalender und Anträge.
+   ---------------------------------------------------------------------- */
+
+@font-face {
+    font-family: 'Archivo';
+    src: url('fonts/archivo.woff2') format('woff2-variations');
+    font-weight: 300 900;
+    font-stretch: 62.5% 125%;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('fonts/jetbrains-mono.woff2') format('woff2-variations');
+    font-weight: 400 700;
+    font-display: swap;
+}
+
+:root {
+    --ink:          #07080d;
+    --ink-2:        #0c0e16;
+    --glass:        rgba(15, 17, 27, .7);
+    --glass-2:      rgba(19, 21, 32, .88);
+    --glass-kante:  rgba(255, 255, 255, .085);
+    --veil:         rgba(255, 255, 255, .035);
+    --veil-2:       rgba(255, 255, 255, .06);
+    --veil-3:       rgba(255, 255, 255, .09);
+    --line:         rgba(255, 255, 255, .08);
+    --line-soft:    rgba(255, 255, 255, .05);
+    --line-strong:  rgba(255, 255, 255, .16);
+
+    --text:         #e9edf4;
+    --text-strong:  #ffffff;
+    --muted:        #a7b1c0;
+    --dim:          #8c97a8;
+
+    /* Die Farben des Logos, gemessen an der Bildmarke. */
+    --cyan:         #19f5fd;
+    --blau:         #01b0fd;
+    --indigo:       #4012f7;
+    --violett:      #8d12f5;
+    --magenta:      #fb2f79;
+    --bernstein:    #fbb841;
+
+    --band-oben:    linear-gradient(90deg, #01b0fd, #19f5fd);
+    --band-unten:   linear-gradient(90deg, #8d12f5, #fb2f79, #fbb841);
+    --band:         linear-gradient(90deg, #19f5fd, #01b0fd 16%, #8d12f5 38%, #fb2f79 60%, #fbb841 82%);
+    --band-fluss:   linear-gradient(90deg, #19f5fd, #01b0fd 16%, #8d12f5 38%, #fb2f79 60%, #fbb841 80%, #19f5fd);
+    /* Das Band als Schriftfarbe. Im hellen Schema tiefer, damit es trägt. */
+    --band-schrift: linear-gradient(90deg, #19f5fd, #01b0fd 16%, #8d12f5 38%, #fb2f79 60%, #fbb841 80%, #19f5fd);
+    --mark-ok:      linear-gradient(90deg, #01b0fd, #19f5fd);
+
+    --akzent:       #19f5fd;
+    --akzent-text:  #7ef6ff;
+    --auf-akzent:   #04121a;
+
+    --ok:           #19f5fd;
+    --ok-text:      #7ef6ff;
+    --ok-flaeche:   rgba(25, 245, 253, .09);   /* Fläche beim Berühren */
+    --warn:         #fbb841;
+    --warn-text:    #ffd27a;
+    --err:          #fb2f79;
+    --err-text:     #ff8db3;
+    --brass:        #fbb841;
+
+    --ring:         rgba(25, 245, 253, .55);
+    --tint-ok:      rgba(25, 245, 253, .07);
+    --tint-warn:    rgba(251, 184, 65, .08);
+    --tint-err:     rgba(251, 47, 121, .09);
+    --edge-ok:      rgba(25, 245, 253, .34);
+    --edge-warn:    rgba(251, 184, 65, .38);
+    --edge-err:     rgba(251, 47, 121, .42);
+
+    --mark-have:    #8b96a8;
+    --track:        rgba(255, 255, 255, .08);
+    --schatten:     0 24px 60px -24px rgba(0, 0, 0, .75);
+    --schatten-klein: 0 12px 30px -14px rgba(0, 0, 0, .7);
+    --schatten-gross: 0 40px 90px -30px rgba(0, 0, 0, .85);
+    --glanz:        inset 0 1px 0 rgba(255, 255, 255, .06);
+    --glow-ok:      0 0 10px rgba(25, 245, 253, .55);
+    --glow-band:    0 0 10px rgba(141, 18, 245, .45);
+
+    --licht:
+        radial-gradient(900px 620px at 92% -12%, rgba(1, 176, 253, .2), transparent 60%),
+        radial-gradient(760px 700px at -8% 34%, rgba(141, 18, 245, .17), transparent 60%),
+        radial-gradient(1000px 520px at 48% 112%, rgba(251, 47, 121, .1), transparent 62%);
+    --sheet:        linear-gradient(165deg, #0d1018 0%, #07080d 55%, #05060a 100%);
+    --baender:      .34;
+    --scene-fade:   linear-gradient(90deg, rgba(7, 8, 13, .94) 18%, rgba(7, 8, 13, .55) 62%, rgba(7, 8, 13, .75));
+
+    --sans: 'Archivo', system-ui, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+
+    --rand:         16px;
+    --rail:         236px;
+    --rail-zu:      76px;
+    --topbar:       60px;
+    --radius:       14px;
+    --radius-gross: 24px;
+    --gleiten:      cubic-bezier(.2, .8, .2, 1);
+    --federn:       cubic-bezier(.3, 1.6, .5, 1);
+}
+
+/* Hell. Eigene Werte statt einer Umkehrung. Die Bänder behalten ihre vollen
+   Farben, sie sind Schmuck. Was etwas bedeutet — Zustände, Verweise, Fokus —
+   bekommt tiefere Töne, weil Cyan auf Weiss sonst kaum zu sehen ist. */
+[data-theme="light"] {
+    --ink:          #f4f5f9;
+    --ink-2:        #ffffff;
+    --glass:        rgba(255, 255, 255, .74);
+    --glass-2:      rgba(255, 255, 255, .93);
+    --glass-kante:  rgba(17, 24, 38, .09);
+    --veil:         rgba(17, 24, 38, .035);
+    --veil-2:       rgba(17, 24, 38, .06);
+    --veil-3:       rgba(17, 24, 38, .09);
+    --line:         rgba(17, 24, 38, .1);
+    --line-soft:    rgba(17, 24, 38, .06);
+    --line-strong:  rgba(17, 24, 38, .2);
+
+    --text:         #141a25;
+    --text-strong:  #05070b;
+    --muted:        #4e5767;
+    --dim:          #596272;
+
+    --akzent:       #0096c7;
+    --akzent-text:  #006a8e;
+    --auf-akzent:   #04121a;
+    --band-schrift: linear-gradient(90deg, #0087b8, #0a6fd6 16%, #7a12e0 38%, #d4145a 60%, #b86e00 80%, #0087b8);
+    --mark-ok:      linear-gradient(90deg, #0077b8, #0096c7);
+
+    --ok:           #0096c7;
+    --ok-text:      #006a8e;
+    --ok-flaeche:   rgba(0, 150, 199, .09);
+    --warn:         #c27a00;
+    --warn-text:    #945c00;
+    --err:          #d4145a;
+    --err-text:     #b3104b;
+    --brass:        #b3700f;
+
+    --ring:         rgba(0, 150, 199, .5);
+    --tint-ok:      rgba(0, 150, 199, .08);
+    --tint-warn:    rgba(194, 122, 0, .09);
+    --tint-err:     rgba(212, 20, 90, .07);
+    --edge-ok:      rgba(0, 150, 199, .38);
+    --edge-warn:    rgba(194, 122, 0, .4);
+    --edge-err:     rgba(212, 20, 90, .38);
+
+    --mark-have:    #aab2bf;
+    --track:        rgba(17, 24, 38, .1);
+    --schatten:     0 24px 60px -28px rgba(17, 24, 38, .35);
+    --schatten-klein: 0 12px 30px -16px rgba(17, 24, 38, .3);
+    --schatten-gross: 0 40px 90px -34px rgba(17, 24, 38, .34);
+    --glanz:        inset 0 1px 0 rgba(255, 255, 255, .7);
+    --glow-ok:      none;
+    --glow-band:    none;
+
+    --licht:
+        radial-gradient(900px 620px at 92% -12%, rgba(1, 176, 253, .15), transparent 60%),
+        radial-gradient(760px 700px at -8% 34%, rgba(141, 18, 245, .09), transparent 60%),
+        radial-gradient(1000px 520px at 48% 112%, rgba(251, 47, 121, .07), transparent 62%);
+    --sheet:        linear-gradient(165deg, #ffffff 0%, #f4f5f9 55%, #eceef4 100%);
+    --baender:      .2;
+    --scene-fade:   linear-gradient(90deg, rgba(248, 249, 252, .95) 18%, rgba(248, 249, 252, .6) 62%, rgba(248, 249, 252, .8));
+}
+
+/* Ohne ausdrückliche Wahl entscheidet das Betriebssystem. */
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]):not([data-theme="light"]) {
+        --ink:          #f4f5f9;
+        --ink-2:        #ffffff;
+        --glass:        rgba(255, 255, 255, .74);
+        --glass-2:      rgba(255, 255, 255, .93);
+        --glass-kante:  rgba(17, 24, 38, .09);
+        --veil:         rgba(17, 24, 38, .035);
+        --veil-2:       rgba(17, 24, 38, .06);
+        --veil-3:       rgba(17, 24, 38, .09);
+        --line:         rgba(17, 24, 38, .1);
+        --line-soft:    rgba(17, 24, 38, .06);
+        --line-strong:  rgba(17, 24, 38, .2);
+
+        --text:         #141a25;
+        --text-strong:  #05070b;
+        --muted:        #4e5767;
+        --dim:          #596272;
+
+        --akzent:       #0096c7;
+        --akzent-text:  #006a8e;
+        --auf-akzent:   #04121a;
+        --band-schrift: linear-gradient(90deg, #0087b8, #0a6fd6 16%, #7a12e0 38%, #d4145a 60%, #b86e00 80%, #0087b8);
+        --mark-ok:      linear-gradient(90deg, #0077b8, #0096c7);
+
+        --ok:           #0096c7;
+        --ok-text:      #006a8e;
+        --ok-flaeche:   rgba(0, 150, 199, .09);
+        --warn:         #c27a00;
+        --warn-text:    #945c00;
+        --err:          #d4145a;
+        --err-text:     #b3104b;
+        --brass:        #b3700f;
+
+        --ring:         rgba(0, 150, 199, .5);
+        --tint-ok:      rgba(0, 150, 199, .08);
+        --tint-warn:    rgba(194, 122, 0, .09);
+        --tint-err:     rgba(212, 20, 90, .07);
+        --edge-ok:      rgba(0, 150, 199, .38);
+        --edge-warn:    rgba(194, 122, 0, .4);
+        --edge-err:     rgba(212, 20, 90, .38);
+
+        --mark-have:    #aab2bf;
+        --track:        rgba(17, 24, 38, .1);
+        --schatten:     0 24px 60px -28px rgba(17, 24, 38, .35);
+        --schatten-klein: 0 12px 30px -16px rgba(17, 24, 38, .3);
+        --schatten-gross: 0 40px 90px -34px rgba(17, 24, 38, .34);
+        --glanz:        inset 0 1px 0 rgba(255, 255, 255, .7);
+        --glow-ok:      none;
+        --glow-band:    none;
+
+        --licht:
+            radial-gradient(900px 620px at 92% -12%, rgba(1, 176, 253, .15), transparent 60%),
+            radial-gradient(760px 700px at -8% 34%, rgba(141, 18, 245, .09), transparent 60%),
+            radial-gradient(1000px 520px at 48% 112%, rgba(251, 47, 121, .07), transparent 62%);
+        --sheet:        linear-gradient(165deg, #ffffff 0%, #f4f5f9 55%, #eceef4 100%);
+        --baender:      .2;
+        --scene-fade:   linear-gradient(90deg, rgba(248, 249, 252, .95) 18%, rgba(248, 249, 252, .6) 62%, rgba(248, 249, 252, .8));
+    }
+}
+
+/* Grundlagen ------------------------------------------------------------- */
+
+* { box-sizing: border-box; }
+html { color-scheme: dark light; }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"]  { color-scheme: dark; }
+
+body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+}
+
+/* Das Licht hinter der Oberfläche. Fest im Fenster, der Inhalt zieht darüber. */
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background: var(--licht), var(--sheet);
+    pointer-events: none;
+}
+
+/* Die beiden Bänder als weiches Licht oben rechts. Einmal gerastert und dann
+   nur verschoben — das kostet beim Scrollen nichts. */
+body::after {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    right: -14vw;
+    top: -24vh;
+    width: min(96vw, 1400px);
+    height: 76vh;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1100 600' preserveAspectRatio='xMidYMid meet'><defs><linearGradient id='o' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%231e5bff'/><stop offset='.45' stop-color='%2301b0fd'/><stop offset='1' stop-color='%2319f5fd'/></linearGradient><linearGradient id='u' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%234012f7'/><stop offset='.34' stop-color='%238d12f5'/><stop offset='.64' stop-color='%23fb2f79'/><stop offset='1' stop-color='%23fbb841'/></linearGradient></defs><path fill='url(%23o)' d='M40 330C180 190 420 110 1080 70C1010 150 930 188 820 200C560 225 300 280 120 420C70 455 20 400 40 330Z'/><path fill='url(%23u)' d='M0 470C150 340 400 270 980 250C915 325 835 360 720 372C480 392 250 440 90 560C40 595 -20 530 0 470Z'/></svg>") center / contain no-repeat;
+    opacity: var(--baender);
+    filter: blur(70px);
+    pointer-events: none;
+    animation: fy-treiben 26s ease-in-out infinite alternate;
+}
+
+/* Die Farbe des Titels über die ganze Seite, wie bei Plex. Sie ersetzt das
+   Licht, statt sich dazuzulegen; die Bänder treten dafür zurück. Die Klasse
+   setzt das Skript erst, wenn es eine Farbe gerechnet hat. */
+body.gefaerbt::before {
+    background:
+        radial-gradient(1250px 720px at 50% -14%, rgba(var(--titelfarbe), .42), transparent 62%),
+        radial-gradient(900px 620px at 88% -6%, rgba(var(--titelfarbe), .24), transparent 58%),
+        linear-gradient(180deg, rgba(var(--titelfarbe), .15) 0%, transparent 48%),
+        var(--sheet);
+}
+body.gefaerbt::after { opacity: calc(var(--baender) * .35); }
+
+[data-theme="light"] body.gefaerbt::before {
+    background:
+        radial-gradient(1250px 720px at 50% -14%, rgba(var(--titelfarbe), .3), transparent 62%),
+        radial-gradient(900px 620px at 88% -6%, rgba(var(--titelfarbe), .18), transparent 58%),
+        linear-gradient(180deg, rgba(var(--titelfarbe), .11) 0%, transparent 48%),
+        var(--sheet);
+}
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]):not([data-theme="light"]) body.gefaerbt::before {
+        background:
+            radial-gradient(1250px 720px at 50% -14%, rgba(var(--titelfarbe), .3), transparent 62%),
+            radial-gradient(900px 620px at 88% -6%, rgba(var(--titelfarbe), .18), transparent 58%),
+            linear-gradient(180deg, rgba(var(--titelfarbe), .11) 0%, transparent 48%),
+            var(--sheet);
+    }
+}
+
+/* «hidden» heisst verborgen, auch wenn eine Regel dem Element eine eigene
+   Anzeigeart gibt. Ohne das blieben ein verborgener Knopf (.btn) oder eine
+   Pille (.chip) einfach stehen. */
+[hidden] { display: none !important; }
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--text-strong); }
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 4px; }
+img { max-width: 100%; display: block; }
+::selection { background: rgba(141, 18, 245, .45); color: #fff; }
+h1, h2, h3 { text-wrap: balance; }
+
+.dim { color: var(--dim); }
+
+/* Schriftzug und Bildmarke gibt es für dunklen und hellen Grund. Umgeschaltet
+   wird über dieselbe Weiche wie die Farbmerkmale. */
+.logo--light { display: none; }
+[data-theme="light"] .logo--dark  { display: none; }
+[data-theme="light"] .logo--light { display: block; }
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]):not([data-theme="light"]) .logo--dark  { display: none; }
+    :root:not([data-theme="dark"]):not([data-theme="light"]) .logo--light { display: block; }
+}
+
+.ico { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Bewegung ---------------------------------------------------------------- */
+
+@keyframes fy-auf       { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes fy-ein       { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fy-fluss     { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+@keyframes fy-treiben   { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-5vw, 3vh, 0) scale(1.07); } }
+@keyframes fy-einschwingen { from { opacity: 0; transform: translate3d(160px, -40px, 0) rotate(5deg); } to { opacity: 1; transform: none; } }
+@keyframes fy-wiegen-1  { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(-20px, 10px, 0) rotate(-2.2deg); } }
+@keyframes fy-wiegen-2  { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(16px, -9px, 0) rotate(1.8deg); } }
+@keyframes fy-lichtlauf { 0% { transform: translateX(0); } 45% { transform: translateX(1720px); } 100% { transform: translateX(1720px); } }
+@keyframes fy-glanz     { 0% { clip-path: polygon(-30% 0, -18% 0, -26% 100%, -38% 100%); } 45% { clip-path: polygon(118% 0, 130% 0, 122% 100%, 110% 100%); } 100% { clip-path: polygon(118% 0, 130% 0, 122% 100%, 110% 100%); } }
+@keyframes fy-linie     { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fy-pegel     { 0% { transform: skewX(-14deg) scaleY(.3); } 50% { transform: skewX(-14deg) scaleY(1); } 100% { transform: skewX(-14deg) scaleY(.3); } }
+@keyframes fy-fuellen   { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fy-streiflicht { 0% { transform: translateX(-60px); } 55% { transform: translateX(260px); } 100% { transform: translateX(260px); } }
+@keyframes fy-atmen     { 0% { opacity: .6; } 50% { opacity: 1; } 100% { opacity: .6; } }
+@keyframes fy-randlauf  { from { background-position: 0 0, 0% 0; } to { background-position: 0 0, 200% 0; } }
+@keyframes fy-puls      { from { opacity: .9; transform: scale(.85); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes fy-schweben  { 0% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(-2deg); } 100% { transform: translateY(0) rotate(0deg); } }
+@keyframes fy-schuetteln { 0% { transform: translateX(0); } 18% { transform: translateX(-10px); } 36% { transform: translateX(9px); } 54% { transform: translateX(-6px); } 72% { transform: translateX(4px); } 100% { transform: translateX(0); } }
+@keyframes fy-fallen    { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes fy-ablauf    { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+@keyframes fy-zeichnen  { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes fy-f-ein     { from { opacity: 0; transform: scale(.72) translateY(14px); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes fy-schriftzug { from { clip-path: inset(0 100% 0 0); transform: translateX(-26px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes fy-hof       { 0% { opacity: .35; transform: scale(.94); } 50% { opacity: .75; transform: scale(1.06); } 100% { opacity: .35; transform: scale(.94); } }
+@keyframes fy-knopflicht { 0% { transform: translateX(-120%) skewX(-18deg); } 30% { transform: translateX(300%) skewX(-18deg); } 100% { transform: translateX(300%) skewX(-18deg); } }
+@keyframes fy-drehen    { to { transform: rotate(360deg); } }
+
+/* Gerüst ------------------------------------------------------------------ */
+
+.shell { min-height: 100vh; }
+
+/* Die Navigation schwebt als Glasfläche neben dem Inhalt. Eingeklappt bleibt
+   nur die Spalte mit den Symbolen; die Namen erscheinen dann beim Überfahren
+   als Hinweis daneben. Die Breite wandert, alles andere blendet. */
+.rail {
+    position: fixed;
+    left: var(--rand);
+    top: var(--rand);
+    bottom: var(--rand);
+    z-index: 50;
+    width: var(--rail);
+    display: flex;
+    flex-direction: column;
+    padding: 18px 0 10px;
+    border-radius: var(--radius-gross);
+    background: var(--glass);
+    border: 1px solid var(--glass-kante);
+    box-shadow: var(--schatten), var(--glanz);
+    backdrop-filter: blur(22px) saturate(1.35);
+    transition: width .5s var(--gleiten);
+}
+html.leiste-zu .rail { width: var(--rail-zu); }
+
+.rail__klappe {
+    position: absolute;
+    right: -15px;
+    top: 30px;
+    z-index: 3;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+    background: var(--ink-2);
+    color: var(--muted);
+    cursor: pointer;
+    box-shadow: var(--schatten-klein), 0 0 0 4px var(--ink);
+    transition: color .25s ease, border-color .25s ease, transform .25s var(--gleiten);
+}
+.rail__klappe::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 1px solid var(--ring);
+    opacity: 0;
+    pointer-events: none;
+    animation: fy-puls 1.5s ease-out 1.2s 2 backwards;
+}
+.rail__klappe:hover { color: var(--text-strong); border-color: var(--ring); transform: scale(1.08); }
+.rail__klappe .ico { width: 16px; height: 16px; stroke-width: 2; transition: transform .5s var(--gleiten); }
+html.leiste-zu .rail__klappe .ico { transform: rotate(180deg); }
+
+/* Das Logo faltet sich beim Einklappen auf das F zusammen: der Schriftzug
+   ohne F blendet aus, die Bildmarke darüber schrumpft an ihren Platz. Beide
+   Bilder decken sich Pixel für Pixel, deshalb sieht man keine Naht. */
+.rail__brand {
+    position: relative;
+    display: block;
+    flex: none;
+    height: 58px;
+    margin: 0 0 4px;
+    overflow: hidden;
+}
+.rail__wort {
+    position: absolute;
+    left: 24px;
+    top: 0;
+    width: 176px;
+    max-width: none;
+    height: auto;
+    clip-path: polygon(37.68% 0, 100% 0, 100% 100%, 31.43% 100%, 31.43% 25%, 37.68% 25%);
+    transition: opacity .35s ease .16s, transform .5s var(--gleiten) .1s;
+}
+html.leiste-zu .rail__wort { opacity: 0; transform: translateX(-16px); transition: opacity .16s ease, transform .3s ease; }
+.rail__f {
+    position: absolute;
+    left: 24px;
+    top: 0;
+    width: 66.3px;
+    height: 57.8px;
+    transform-origin: 0 0;
+    transition: transform .5s var(--gleiten);
+}
+html.leiste-zu .rail__f { transform: translate(-8px, 9px) scale(.664); }
+.rail__f img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
+.rail__glanz {
+    filter: brightness(1.9) saturate(1.25);
+    clip-path: polygon(-30% 0, -18% 0, -26% 100%, -38% 100%);
+    animation: fy-glanz 7s ease-in-out 1.6s infinite;
+}
+html.leiste-zu .rail__f > span { animation: fy-schweben 5s ease-in-out .6s infinite; }
+.rail__f > span { position: absolute; inset: 0; }
+
+/* Eine umbenannte Instanz bekommt Bildmarke und eigenen Namen. */
+.rail__brand--eigen { display: flex; align-items: center; gap: 12px; height: 44px; padding-left: 25px; }
+.rail__brand--eigen .brand__mark { width: 26px; height: 26px; flex: none; object-fit: contain; }
+.rail__brand--eigen span {
+    font-stretch: 125%;
+    font-weight: 760;
+    font-size: 1.15rem;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+    background: var(--band-schrift);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    transition: opacity .3s ease .15s;
+}
+html.leiste-zu .rail__brand--eigen span { opacity: 0; transition: opacity .15s ease; }
+
+/* Nur die Liste der Verweise rollt, falls das Fenster niedrig ist. Der
+   Knopf zum Einklappen sitzt ausserhalb, sonst würde er abgeschnitten. */
+.rail__nav {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+}
+.rail__nav::-webkit-scrollbar { display: none; }
+
+.rail__group { position: relative; height: 30px; margin-top: 8px; }
+.rail__group span {
+    position: absolute;
+    left: 28px;
+    bottom: 4px;
+    white-space: nowrap;
+    font-size: .75rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--dim);
+    font-weight: 600;
+    transition: opacity .3s ease .16s;
+}
+.rail__group::after {
+    content: '';
+    position: absolute;
+    left: 24px;
+    bottom: 13px;
+    width: 28px;
+    height: 1px;
+    background: var(--line-strong);
+    opacity: 0;
+    transition: opacity .3s ease;
+}
+html.leiste-zu .rail__group span { opacity: 0; transition: opacity .14s ease; }
+html.leiste-zu .rail__group::after { opacity: 1; transition: opacity .3s ease .2s; }
+
+.rail__link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    height: 40px;
+    margin: 2px 14px;
+    padding: 0 14px;
+    overflow: hidden;
+    border-radius: 13px;
+    color: var(--muted);
+    font-size: .96rem;
+    white-space: nowrap;
+    transition: background .25s ease, color .25s ease;
+}
+/* Abmelden ist ein Knopf in einem Formular und sieht aus wie die Verweise. */
+button.rail__link {
+    width: calc(100% - 28px);
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: .96rem;
+    cursor: pointer;
+}
+.rail__link .ico { width: 20px; height: 20px; opacity: .82; transition: transform .35s var(--federn), opacity .25s ease; }
+.rail__link:hover { background: var(--veil-2); color: var(--text-strong); }
+.rail__link:hover .ico { transform: scale(1.12) rotate(-4deg); opacity: 1; }
+.rail__link[aria-current="page"] {
+    background: linear-gradient(90deg, rgba(1, 176, 253, .17), rgba(141, 18, 245, .1) 70%, rgba(255, 255, 255, .02));
+    color: var(--text-strong);
+}
+.rail__link[aria-current="page"] .ico { stroke: url(#fy-ico); opacity: 1; }
+/* Eingeklappt fehlt der Name; der aktive Punkt trägt dann den Verlauf
+   kräftiger und hebt sich mit einem Schein ab. */
+html.leiste-zu .rail__link[aria-current="page"] {
+    background: linear-gradient(135deg, rgba(1, 176, 253, .34), rgba(141, 18, 245, .3) 65%, rgba(251, 47, 121, .24));
+    box-shadow: 0 8px 22px -10px rgba(141, 18, 245, .8), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+html.leiste-zu .rail__link[aria-current="page"] .ico { stroke: var(--text-strong); }
+.rail__text { transition: opacity .3s ease .14s, transform .45s var(--gleiten) .14s; }
+html.leiste-zu .rail__text { opacity: 0; transform: translateX(-8px); transition: opacity .14s ease, transform .2s ease; }
+
+.rail__count {
+    margin-left: auto;
+    min-width: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--veil-3);
+    color: var(--muted);
+    font-size: .76rem;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+}
+.rail__count--alert { background: var(--tint-err); color: var(--err-text); animation: fy-atmen 2.4s ease-in-out infinite; }
+html.leiste-zu .rail__count {
+    position: absolute;
+    left: 27px;
+    top: 3px;
+    min-width: 17px;
+    padding: 0 4px;
+    font-size: .7rem;
+    line-height: 17px;
+    background: var(--err);
+    color: #fff;
+    box-shadow: 0 0 0 2px var(--ink-2), 0 0 12px rgba(251, 47, 121, .7);
+}
+
+.rail__foot { position: relative; flex: none; padding-top: 8px; }
+.rail__foot::before { content: ''; position: absolute; left: 22px; right: 22px; top: 0; height: 1px; background: var(--line); }
+.rail__ueber {
+    display: block;
+    padding: 2px 28px 0;
+    font-size: .8rem;
+    color: var(--dim);
+    white-space: nowrap;
+    transition: opacity .3s ease .16s;
+}
+.rail__ueber:hover { color: var(--text); }
+html.leiste-zu .rail__ueber { opacity: 0; pointer-events: none; transition: opacity .14s ease; }
+
+/* Der Hinweis mit dem Namen, solange die Leiste eingeklappt ist. Er steht
+   ausserhalb der Leiste im Dokument: innerhalb würde ihn die rollende Liste
+   abschneiden, und der Weichzeichner der Leiste bände ihn an ihre Fläche. */
+.rail__tip {
+    position: fixed;
+    z-index: 90;
+    left: 0;
+    top: 0;
+    padding: 6px 12px 6px 14px;
+    border-radius: 10px;
+    background: var(--glass-2);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--schatten-klein);
+    color: var(--text-strong);
+    font-size: .9rem;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-6px, -50%);
+    transition: opacity .18s ease, transform .25s var(--gleiten);
+    backdrop-filter: blur(14px);
+}
+.rail__tip::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 50%;
+    width: 3px;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #19f5fd, #8d12f5, #fb2f79);
+}
+.rail__tip.an { opacity: 1; transform: translate(0, -50%); }
+
+.canvas {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100vh;
+    margin-left: calc(var(--rand) + var(--rail) + 24px);
+    transition: margin-left .5s var(--gleiten);
+}
+html.leiste-zu .canvas { margin-left: calc(var(--rand) + var(--rail-zu) + 24px); }
+
+/* Kopfleiste -------------------------------------------------------------- */
+
+.topbar {
+    position: sticky;
+    top: var(--rand);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: var(--topbar);
+    margin: var(--rand) var(--rand) 0 0;
+    padding: 0 12px 0 22px;
+    border-radius: 20px;
+    background: var(--glass);
+    border: 1px solid var(--glass-kante);
+    box-shadow: var(--schatten-klein), var(--glanz);
+    backdrop-filter: blur(20px) saturate(1.3);
+}
+.topbar__where { font-size: .9rem; color: var(--dim); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar__where strong { color: var(--text); font-weight: 500; }
+
+.search { margin-left: auto; position: relative; }
+.search input {
+    width: 300px;
+    height: 38px;
+    padding: 0 16px 0 38px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--veil);
+    color: var(--text);
+    font: inherit;
+    font-size: .93rem;
+    transition: width .45s var(--gleiten), border-color .3s ease, box-shadow .3s ease, background .3s ease;
+}
+.search input:focus {
+    width: 380px;
+    outline: none;
+    border-color: var(--ring);
+    background: var(--veil-2);
+    box-shadow: 0 0 0 3px var(--tint-ok), 0 0 26px -4px var(--ring);
+}
+.search input::placeholder { color: var(--dim); }
+.search .ico { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--dim); pointer-events: none; }
+
+/* Ein Pegel aus drei Strichen in den Farben der Bänder: «hier arbeitet
+   etwas». Er steht in der Kopfleiste, in laufenden Knöpfen und beim Anmelden. */
+.pegel { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; }
+.pegel i { display: block; width: 3px; height: 100%; border-radius: 1px; transform-origin: bottom; animation: fy-pegel .9s ease-in-out infinite; }
+.pegel i:nth-child(1) { background: var(--cyan); }
+.pegel i:nth-child(2) { background: var(--violett); animation-delay: -.3s; }
+.pegel i:nth-child(3) { background: var(--magenta); animation-delay: -.6s; }
+
+.pulse {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--tint-ok);
+    border: 1px solid var(--edge-ok);
+    color: var(--akzent-text);
+    font-size: .88rem;
+    white-space: nowrap;
+}
+
+.who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+    font-size: .9rem;
+}
+.who__mark {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background:
+        linear-gradient(var(--ink-2), var(--ink-2)) padding-box,
+        conic-gradient(from 200deg, #19f5fd, #8d12f5, #fb2f79, #fbb841, #19f5fd) border-box;
+    color: var(--text-strong);
+    font-size: .8rem;
+    font-weight: 700;
+    font-stretch: 112%;
+}
+.who__name { line-height: 1.25; }
+.who__role { color: var(--dim); font-size: .8rem; }
+
+.main { width: 100%; max-width: 1600px; padding: 28px var(--rand) 72px 4px; }
+
+/* Seitenkopf -------------------------------------------------------------- */
+
+.head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.2rem;
+    animation: fy-auf .45s var(--gleiten) backwards;
+}
+.head h1 {
+    margin: 0;
+    font-size: 1.9rem;
+    font-stretch: 125%;
+    font-weight: 760;
+    letter-spacing: -.035em;
+    line-height: 1.1;
+    color: var(--text-strong);
+}
+.head__count { color: var(--dim); font-size: .9rem; }
+/* Folgen dem Zähler noch Werkzeuge, rückt er an sie heran. Stehen Titel,
+   Zähler und Knopf in einer Zeile, verteilte «space-between» sie
+   gleichmässig, und «11 Einträge» hing ohne Bezug mitten im Kopf. */
+.head__count:has(+ .head__tools) { margin-left: auto; }
+.head__tools { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+
+/* Überschriften über Abschnitten: vorne der Doppelstrich aus dem Logo,
+   hinten eine Linie, die beim Laden herauswächst. */
+.eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 1.7rem 0 .65rem;
+    font-size: .75rem;
+    line-height: 16px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--dim);
+    font-weight: 600;
+}
+.eyebrow::before {
+    content: '';
+    width: 12px;
+    height: 11px;
+    flex: none;
+    background:
+        linear-gradient(90deg, #01b0fd, #19f5fd) 0 0 / 12px 4px no-repeat,
+        linear-gradient(90deg, #8d12f5, #fb2f79) 0 7px / 8px 4px no-repeat;
+    transform: skewX(-28deg);
+}
+.eyebrow::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--line-strong), transparent);
+    transform-origin: left;
+    animation: fy-linie .9s var(--gleiten) .15s backwards;
+}
+
+/* Kopf der Übersicht: links die Ansage, rechts die beiden Bänder. */
+/* Die Bänder schwingen nach rechts über den Rand des Inhalts hinaus. Ohne
+   Schnitt zählte das zur Breite der Seite: sie liess sich um acht bis
+   sechzehn Pixel seitlich verschieben, und am unteren Fensterrand erschien
+   ein Rollbalken. Der Kopf reicht deshalb bis an den Fensterrand und
+   schneidet dort ab, wo das Fenster ohnehin endet. «clip» statt «hidden»:
+   nach oben und unten bleibt der Schein frei. */
+.hero {
+    display: flex; align-items: center; gap: 24px; min-height: 250px;
+    margin: -6px calc(-1 * var(--rand)) 6px 0; padding-right: var(--rand);
+    overflow-x: clip;
+}
+.hero__text { flex: 1; min-width: 0; max-width: 640px; }
+.hero__lead {
+    margin-bottom: 14px;
+    font-size: .79rem;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--dim);
+    font-weight: 600;
+    animation: fy-auf .6s var(--gleiten) .05s backwards;
+}
+.hero__line {
+    margin: 0;
+    font-stretch: 125%;
+    font-weight: 760;
+    font-size: clamp(2rem, 3.3vw, 3.15rem);
+    line-height: 1.05;
+    letter-spacing: -.035em;
+    color: var(--text-strong);
+    text-wrap: balance;
+    animation: fy-auf .7s var(--gleiten) .12s backwards;
+}
+.hero__line--beam {
+    padding-right: .12em;
+    font-style: italic;
+    background: var(--band-schrift);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: fy-auf .7s var(--gleiten) .22s backwards, fy-fluss 10s linear 1s infinite;
+}
+.hero__baender { flex: none; width: 520px; height: 284px; margin: 0 -8px 0 auto; }
+
+/* Die Bänder als Bild. Jedes schwingt für sich, über beide läuft ab und zu
+   ein Lichtstreif; darunter liegt eine weichgezeichnete Kopie als Schein. */
+.baender { position: relative; pointer-events: none; }
+.baender__band { position: absolute; inset: 0; }
+.baender__band svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.baender__schein { filter: blur(26px); opacity: var(--schein, .7); }
+.baender__band--oben { animation: fy-einschwingen 1.5s cubic-bezier(.16, .84, .24, 1) .05s backwards, fy-wiegen-1 8s ease-in-out 1.55s infinite alternate; }
+.baender__band--unten { animation: fy-einschwingen 1.5s cubic-bezier(.16, .84, .24, 1) .22s backwards, fy-wiegen-2 9.5s ease-in-out 1.72s infinite alternate; }
+.baender__licht { animation: fy-lichtlauf 6.5s ease-in-out 2s infinite both; }
+.baender__band--unten .baender__licht { animation-delay: 3.3s; }
+[data-theme="light"] .baender { --schein: .4; }
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]):not([data-theme="light"]) .baender { --schein: .4; }
+}
+
+/* Kennzahlen -------------------------------------------------------------- */
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile {
+    position: relative;
+    overflow: hidden;
+    min-height: 100px;
+    padding: 15px 18px 14px;
+    border-radius: var(--radius);
+    background: var(--veil);
+    border: 1px solid var(--line);
+    box-shadow: var(--glanz);
+    transition: transform .35s var(--gleiten), border-color .3s ease, background .3s ease;
+    animation: fy-auf .5s var(--gleiten) backwards;
+}
+.tile::before {
+    content: '';
+    position: absolute;
+    left: 16px;
+    top: 0;
+    width: 30px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, #01b0fd, #19f5fd);
+    transform: skewX(-35deg);
+    transform-origin: left;
+    transition: width .45s var(--gleiten);
+}
+.tile:has(.tile__value--beam)::before { background: linear-gradient(90deg, #8d12f5, #fb2f79, #fbb841); }
+.tile:hover { transform: translateY(-3px); border-color: var(--line-strong); background: var(--veil-2); }
+.tile:hover::before { width: 96px; }
+.tiles > .tile:nth-child(2) { animation-delay: .04s; }
+.tiles > .tile:nth-child(3) { animation-delay: .08s; }
+.tiles > .tile:nth-child(4) { animation-delay: .12s; }
+.tiles > .tile:nth-child(5) { animation-delay: .16s; }
+.tiles > .tile:nth-child(6) { animation-delay: .2s; }
+.tile__label { font-size: .75rem; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.tile__value {
+    margin-top: 6px;
+    font-size: 1.95rem;
+    font-stretch: 125%;
+    font-weight: 760;
+    line-height: 1.1;
+    letter-spacing: -.03em;
+    color: var(--text-strong);
+}
+.tile__value--beam { background: var(--band-schrift); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tile__foot { margin-top: 2px; font-size: .84rem; color: var(--dim); }
+
+/* Zustandszeile: das zentrale Bauteil ------------------------------------- */
+
+/* Zeilenlisten stehen auf einer eigenen Fläche, die Trennlinien liegen
+   innerhalb. So hat das Auge eine Kante, an der die Liste anfängt. */
+.rows {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--veil);
+    padding: 2px 12px;
+    box-shadow: var(--glanz);
+}
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 6px 10px;
+    margin: 0 -10px;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 10px;
+    transition: background .25s ease;
+}
+.rows > .row:last-child { border-bottom: 0; }
+.row:hover { background: var(--veil); }
+.row--dim > * { opacity: .5; }
+.rows > .row { animation: fy-auf .45s var(--gleiten) backwards; }
+.rows > .row:nth-child(2) { animation-delay: .03s; }
+.rows > .row:nth-child(3) { animation-delay: .06s; }
+.rows > .row:nth-child(4) { animation-delay: .09s; }
+.rows > .row:nth-child(5) { animation-delay: .12s; }
+.rows > .row:nth-child(6) { animation-delay: .15s; }
+.rows > .row:nth-child(7) { animation-delay: .18s; }
+.rows > .row:nth-child(8) { animation-delay: .21s; }
+.rows > .row:nth-child(n+12) { animation: none; }
+
+.auswahlleiste {
+    display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+    padding: .55rem .8rem; margin: .4rem 0 .3rem;
+    background: var(--veil); border: 1px solid var(--line-soft); border-radius: 12px;
+}
+.auswahlleiste__alle { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+.auswahlleiste__alle input, .zeilenwahl { width: 16px; height: 16px; cursor: pointer; margin: 0; accent-color: var(--akzent); }
+
+/* Die Marke ist schräg wie die Bänder. Lädt etwas, füllt sie sich von links
+   bis zum Stand in --fill. */
+.mark {
+    position: relative;
+    display: inline-block;
+    width: 13px;
+    height: 11px;
+    flex: none;
+    border-radius: 2px;
+    border: 1.5px solid var(--dim);
+    background: transparent;
+    transform: skewX(-18deg);
+}
+.mark--complete    { border-color: transparent; background: var(--mark-ok); box-shadow: var(--glow-ok); }
+.mark--upgradable  { border-color: var(--mark-have); background: var(--mark-have); }
+.mark--missing     { border-color: var(--muted); }
+.mark--unaired     { border-style: dashed; border-color: var(--dim); }
+.mark--downloading {
+    border-color: var(--line-strong);
+    background: linear-gradient(90deg, #8d12f5, #fb2f79) 0 0 / var(--fill, 50%) 100% no-repeat;
+    box-shadow: var(--glow-band);
+    animation: fy-marke-fuellen .9s var(--gleiten) .2s backwards;
+}
+@keyframes fy-marke-fuellen { from { background-size: 0 100%; } }
+
+.row__num { font-family: var(--mono); font-size: .82rem; color: var(--dim); width: 26px; flex: none; }
+.row__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Die Meldungen eines Updates ganz: abgeschnitten fehlte gerade der Teil, auf
+   den es ankam, der Befehl am Ende. Zeilenumbrüche bleiben stehen, damit jeder
+   Befehl auf einer eigenen Zeile steht und sich als Ganzes kopieren lässt. */
+.rows--protokoll .row__title {
+    overflow: visible; text-overflow: clip; white-space: pre-line; overflow-wrap: anywhere;
+    line-height: 1.5; padding: 4px 0;
+}
+/* Wie row__title, aber mehrzeilig. Ohne «flex: 1» wächst der Block nicht,
+   und dann beginnen die Spalten rechts bei jeder Zeile woanders. */
+.row__block { flex: 1; min-width: 0; }
+.row__block > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row__block .chip { display: inline-block; white-space: normal; }
+/* Feste Breiten, damit «fehlgeschlagen» den Knopf daneben nicht weiter
+   schiebt als «Hinweis», und die Spalten beim Scrollen nicht wandern. */
+.row__state { width: 112px; text-align: right; flex: none; }
+.rows--bearbeitung .row__meta { width: 88px; text-align: right; }
+.row__title .sub { color: var(--muted); }
+.row__meta { color: var(--muted); font-size: .88rem; flex: none; white-space: nowrap; }
+.row__size { width: 74px; text-align: right; color: var(--dim); font-size: .88rem; flex: none; white-space: nowrap; }
+.row__balken { width: 130px; flex: none; }
+.row__when { width: 98px; text-align: right; color: var(--dim); font-size: .88rem; flex: none; white-space: nowrap; }
+.row__actions { display: flex; gap: .35rem; flex: none; }
+/* In «In Bearbeitung» stehen bis zu fuenf Knoepfe. Wird es eng, brechen sie
+   um, statt den Titel auf «The Exilant S…» zusammenzudruecken. */
+.rows--bearbeitung .row__title { flex: 1 1 13rem; }
+.rows--bearbeitung .row__actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: .3rem; margin-left: auto; }
+/* Die Zeile darf umbrechen. Reicht die Breite nicht für Titel, Spalten und
+   Knöpfe, rücken die Knöpfe als Ganzes in die nächste Zeile, statt dem Titel
+   den Platz zu nehmen: bei 834 Pixeln blieb von ihm nichts übrig, und die
+   Knöpfe ragten trotzdem aus dem Fenster. Der Grund der letzten Suche steht
+   immer als eigene Zeile darunter, über die ganze Breite. */
+.rows--bearbeitung .row { flex-wrap: wrap; row-gap: 3px; }
+.row__grund {
+    flex: 0 0 100%; order: 9;
+    margin: -2px 0 2px; padding-left: 25px;
+    line-height: 1.4; overflow-wrap: anywhere;
+}
+/* Die drei Spalten für den Ladestand bleiben leer stehen, damit die Listen
+   einer Seite untereinander fluchten. Braucht sie auf der ganzen Seite keine
+   Zeile, sind es 320 Pixel für nichts, und der Titel daneben hiess «Ein
+   langer Tit…». */
+.main:not(:has(.rows--bearbeitung .row__state:not(:empty), .rows--bearbeitung .row__size:not(:empty), .rows--bearbeitung .row__when:not(:empty)))
+    .rows--bearbeitung :is(.row__size, .row__when, .row__state) { display: none; }
+.row__art { width: 34px; flex: none; }
+.row__art img, .row__art div {
+    width: 34px; height: 50px; object-fit: cover;
+    background: var(--veil-2); border: 1px solid var(--line); border-radius: 6px;
+}
+.release { font-family: var(--mono); font-size: .8rem; color: var(--dim); letter-spacing: -.01em; }
+.legend { display: flex; gap: 8px 18px; flex-wrap: wrap; margin-top: 12px; font-size: .82rem; color: var(--dim); }
+.legend .mark { vertical-align: -1px; margin-right: .5rem; }
+
+/* Fortschritt: ein schräger Balken im Verlauf des Logos. Die Farbe richtet
+   sich nach der ganzen Spur, nicht nach dem gefüllten Teil — bei wenig
+   Fortschritt sieht man nur Cyan, am Ende auch Bernstein. */
+.bar {
+    position: relative;
+    display: block;
+    height: 7px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--track);
+    transform: skewX(-24deg);
+    container-type: inline-size;
+}
+.bar span {
+    position: relative;
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--band);
+    background-size: 100cqw 100%;
+    transition: width .6s var(--gleiten);
+}
+.bar--live span::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 44px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .75), rgba(255, 255, 255, 0));
+    animation: fy-streiflicht 2.6s ease-in-out 1s infinite backwards;
+}
+
+/* Tabellen ---------------------------------------------------------------- */
+
+.list {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--veil);
+    box-shadow: var(--glanz);
+}
+.list thead th {
+    text-align: left;
+    font-size: .75rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--dim);
+    font-weight: 600;
+    padding: .7rem .85rem;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+}
+.list tbody td { padding: .62rem .85rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.list tbody tr:last-child td { border-bottom: 0; }
+.list tbody tr { transition: background .2s ease; }
+.list tbody tr:hover { background: var(--veil-2); }
+.list__num { text-align: right; color: var(--muted); }
+/* Eine Tabelle mit kurzen Werten wird so breit wie ihr Inhalt, statt die
+   Spalten über die volle Breite auseinanderzuziehen. */
+.list--eng { width: auto; min-width: min(42rem, 100%); max-width: 100%; }
+.list--eng th, .list--eng td { white-space: nowrap; }
+.list--eng th:first-child, .list--eng td:first-child { white-space: normal; }
+/* Eine Zelle mit mehreren Marken darf umbrechen: «Administrator», «selbst
+   freigebend» und «max. 5/Monat» nebeneinander schoben die Tabelle sonst aus
+   dem Fenster. */
+.list--eng td.list__frei { white-space: normal; }
+.list--eng td.list__frei .chip, .list--eng td.list__frei .btn { margin: 1px 0; }
+/* Ein Releasename ist ein einziges langes Wort. Er darf überall umbrechen:
+   sonst ragte er am Telefon samt Ablehnungsgrund aus der Karte, und am
+   Schreibtisch schob er den Knopf «Holen» aus dem Fenster. */
+.list--eng td.list__frei .release { overflow-wrap: anywhere; }
+.list .mark { margin-right: .6rem; vertical-align: 1px; }
+
+/* Poster ------------------------------------------------------------------ */
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 1.4rem 1.2rem; }
+.card { display: block; color: inherit; }
+.card__art {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--veil-2);
+    border: 1px solid var(--line);
+    transform: perspective(700px);
+    transition: transform .55s var(--gleiten), box-shadow .55s ease, border-color .3s ease;
+}
+/* Beim Überfahren neigt sich das Poster, und ein Glanz zieht darüber. */
+.card__art::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 45%;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .3), rgba(255, 255, 255, 0));
+    transform: translateX(-160%) skewX(-12deg);
+    transition: transform .9s var(--gleiten);
+    pointer-events: none;
+}
+a.card:hover .card__art, a.card:focus-visible .card__art {
+    transform: perspective(700px) translateY(-6px) rotateX(5deg) rotateY(-6deg);
+    border-color: var(--ring);
+    box-shadow: 0 18px 40px -14px rgba(1, 176, 253, .38), 0 10px 32px -14px rgba(251, 47, 121, .3);
+}
+a.card:hover .card__art::after { transform: translateX(330%) skewX(-12deg); }
+.card__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card__empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: .6rem;
+    color: var(--dim);
+    font-size: .84rem;
+    text-align: center;
+}
+.card__empty--erwartet { display: none; }
+/* Eingeblendet wird nur, was ausdrücklich so markiert ist und einen
+   onload-Behandler trägt — sonst bliebe ein Poster ohne Klasse unsichtbar. */
+.bild--einblenden { opacity: 0; transition: opacity .3s ease; }
+.bild--einblenden.da { opacity: 1; }
+.card__bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 4px; background: var(--track); }
+.card__bar span { display: block; height: 100%; background: var(--band); }
+.card__bar--done span { background: linear-gradient(90deg, #01b0fd, #19f5fd); opacity: .7; }
+.card__badge {
+    position: absolute;
+    z-index: 3;
+    top: 8px;
+    right: 8px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--glass-2);
+    border: 1px solid var(--line);
+    font-size: .74rem;
+    color: var(--muted);
+    backdrop-filter: blur(6px);
+}
+.card__title {
+    margin-top: .6rem;
+    font-size: .93rem;
+    line-height: 1.35;
+    font-weight: 500;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.card__sub { font-size: .82rem; color: var(--dim); }
+.strip { display: flex; gap: 1rem; overflow-x: auto; padding: 8px 2px .7rem; scrollbar-width: thin; }
+.strip .card { width: 124px; flex: none; }
+.grid > .card, .strip > .card { animation: fy-auf .5s var(--gleiten) backwards; }
+.grid > .card:nth-child(2), .strip > .card:nth-child(2) { animation-delay: .03s; }
+.grid > .card:nth-child(3), .strip > .card:nth-child(3) { animation-delay: .06s; }
+.grid > .card:nth-child(4), .strip > .card:nth-child(4) { animation-delay: .09s; }
+.grid > .card:nth-child(5), .strip > .card:nth-child(5) { animation-delay: .12s; }
+.grid > .card:nth-child(6), .strip > .card:nth-child(6) { animation-delay: .15s; }
+.grid > .card:nth-child(7), .strip > .card:nth-child(7) { animation-delay: .18s; }
+.grid > .card:nth-child(8), .strip > .card:nth-child(8) { animation-delay: .21s; }
+.grid > .card:nth-child(n+16) { animation: none; }
+
+/* Seiten ohne Anmeldung: mittig, ohne Navigation. */
+body.bare .main { max-width: 760px; margin: 0 auto; padding: 12vh 24px 72px; }
+.bare__marke { display: block; width: 220px; margin-bottom: 28px; animation: fy-f-ein .9s var(--gleiten) backwards; }
+
+/* Detailkopf -------------------------------------------------------------- */
+
+.detail {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.9rem;
+    margin-bottom: 1.6rem;
+    padding: 1.75rem;
+    overflow: hidden;
+    border: 1px solid var(--glass-kante);
+    border-radius: var(--radius-gross);
+    background:
+        radial-gradient(560px 260px at 100% 0%, rgba(141, 18, 245, .14), transparent 70%),
+        var(--glass);
+    box-shadow: var(--schatten), var(--glanz);
+    backdrop-filter: blur(20px);
+    animation: fy-auf .5s var(--gleiten) backwards;
+}
+.detail--gefaerbt {
+    border-color: rgba(var(--titelfarbe), .38);
+    background:
+        radial-gradient(560px 260px at 100% 0%, rgba(var(--titelfarbe), .26), transparent 72%),
+        radial-gradient(420px 300px at 0% 100%, rgba(var(--titelfarbe), .13), transparent 70%),
+        var(--glass);
+}
+.detail--gefaerbt .detail__scene { opacity: .22; }
+/* Das Szenenbild zieht langsam heran, wie eine Kamerafahrt. */
+.detail__scene {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-size: cover;
+    background-position: center 22%;
+    opacity: .32;
+    mask-image: linear-gradient(100deg, transparent 12%, #000 62%);
+    -webkit-mask-image: linear-gradient(100deg, transparent 12%, #000 62%);
+    animation: fy-kamerafahrt 26s ease-in-out infinite alternate;
+}
+@keyframes fy-kamerafahrt { from { transform: scale(1); } to { transform: scale(1.08) translate3d(-1.5%, -1%, 0); } }
+.detail__scene::after { content: ''; position: absolute; inset: 0; background: var(--scene-fade); }
+.detail__art, .detail__body, .detail__actions { position: relative; z-index: 1; }
+.detail__art { width: 178px; flex: none; }
+.detail__art .card__art { box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .8); }
+.detail__body { flex: 1; min-width: 260px; }
+.detail__title { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.detail__title h1 {
+    margin: 0;
+    font-size: 2.35rem;
+    font-stretch: 125%;
+    font-weight: 760;
+    letter-spacing: -.035em;
+    line-height: 1.08;
+    color: var(--text-strong);
+}
+.detail__title .year { color: var(--dim); font-size: 1.15rem; }
+.detail__text { color: var(--muted); margin: .85rem 0 1.1rem; max-width: 68ch; font-size: .98rem; line-height: 1.6; }
+.wertung { display: inline-flex; align-items: baseline; gap: .2rem; margin-right: .75rem; }
+.wertung__quelle {
+    margin-right: .15rem;
+    font-size: .7rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--dim);
+    font-weight: 600;
+}
+.wertung__zahl { font-size: 1.15rem; font-weight: 700; font-stretch: 115%; color: var(--warn-text); }
+.wertung__max { font-size: .84rem; color: var(--dim); }
+.detail__mannschaft { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin-top: .85rem; font-size: .88rem; color: var(--text); }
+.detail__mannschaft .dim { margin-right: .3rem; }
+.detail__chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+.detail__actions { display: flex; flex-direction: column; gap: .5rem; flex: none; }
+/* Quellenangabe TMDB: eine eigene, rechtsbuendige letzte Zeile der Kopfkarte.
+   Im Fluss statt absolut, damit sie bei einer kurzen Karte nie auf dem
+   letzten Knopf liegt; der negative Rand nimmt die Luecke der Kartenzeilen. */
+.detail__quelle {
+    position: relative; z-index: 1;
+    flex: 0 0 100%; display: flex; justify-content: flex-end; align-items: center; gap: .5rem;
+    margin: -1.3rem 0 -.55rem; font-size: .74rem; color: var(--dim); text-decoration: none;
+}
+.detail__quelle img, .dtl__quelle img { height: 11px; width: auto; }
+.detail__quelle:hover, .dtl__quelle:hover { color: var(--text); }
+.dtl__quelle {
+    display: flex; justify-content: flex-end; align-items: center; gap: .5rem;
+    margin-top: .35rem; font-size: .72rem; color: var(--dim); text-decoration: none;
+}
+
+.besetzung { display: flex; gap: .9rem; overflow-x: auto; padding: 4px 2px .6rem; scrollbar-width: thin; }
+.besetzung__person { width: 92px; flex: none; text-align: center; }
+.besetzung--kopf { gap: .7rem; margin: 1rem 0 .2rem; }
+.besetzung--kopf .besetzung__person { width: 68px; }
+.besetzung--kopf .besetzung__bild { width: 68px; height: 68px; }
+.besetzung--kopf .besetzung__name { font-size: .78rem; }
+.besetzung--kopf .besetzung__rolle { font-size: .72rem; }
+.besetzung__bild {
+    position: relative;
+    width: 92px;
+    height: 92px;
+    margin: 0 auto .4rem;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--veil-2);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    box-shadow: 0 0 0 1px var(--line);
+    transition: box-shadow .35s ease, transform .35s var(--gleiten);
+}
+.besetzung__person:hover .besetzung__bild { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--cyan), 0 0 18px -4px var(--ring); }
+.besetzung__bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.besetzung__name { font-size: .84rem; font-weight: 600; line-height: 1.2; }
+.besetzung__rolle { font-size: .78rem; color: var(--dim); line-height: 1.2; margin-top: .1rem; }
+
+.seasons { display: flex; gap: .3rem; margin-bottom: .9rem; flex-wrap: wrap; align-items: center; }
+.seasons a {
+    padding: .34rem .9rem;
+    font-size: .9rem;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition: background .25s ease, color .25s ease, border-color .25s ease;
+}
+.seasons a:hover { background: var(--veil-2); color: var(--text); }
+.seasons a[aria-current="true"] {
+    background: linear-gradient(90deg, rgba(1, 176, 253, .18), rgba(141, 18, 245, .14));
+    border-color: var(--edge-ok);
+    color: var(--text-strong);
+}
+.seasons__note { margin-left: auto; font-size: .86rem; color: var(--dim); }
+
+/* Darstellerseite --------------------------------------------------------- */
+
+/* Aus der Besetzung fuehrt jeder Kopf zu seiner Darstellerseite. Die Zahl am
+   Foto sagt, in wie vielen Titeln des Bestands er mitspielt; erst ab zwei,
+   denn eine Eins hiesse nur «in diesem hier». Sie hebt sich beim Ueberfahren
+   mit dem Foto, deshalb bewegt sich die Huelle statt des Bildes. */
+a.besetzung__person:hover .besetzung__name,
+a.besetzung__person:focus-visible .besetzung__name { color: var(--akzent-text); }
+a.besetzung__person:focus-visible { outline: none; }
+a.besetzung__person:focus-visible .besetzung__bild { box-shadow: 0 0 0 2px var(--cyan), 0 0 18px -4px var(--ring); }
+.besetzung__foto { position: relative; width: fit-content; margin: 0 auto .4rem; transition: transform .35s var(--gleiten); }
+.besetzung__foto .besetzung__bild { margin: 0; }
+.besetzung__person:hover .besetzung__foto { transform: translateY(-2px); }
+.besetzung__person:hover .besetzung__foto .besetzung__bild { transform: none; }
+.besetzung__zahl, .kachel__zahl {
+    position: absolute; z-index: 2; right: -4px; bottom: -2px;
+    min-width: 21px; height: 21px; padding: 0 5px; box-sizing: border-box;
+    display: grid; place-items: center;
+    border: 1px solid var(--edge-ok); border-radius: 999px;
+    background: var(--glass-2); color: var(--ok-text);
+    font-size: .69rem; font-weight: 700; line-height: 1;
+    backdrop-filter: blur(6px);
+}
+
+/* Der Kopf: wie bei einem Eintrag, das Portraet an der Stelle des Posters. */
+.darsteller__bezeichnung {
+    margin-bottom: .45rem;
+    font-size: .75rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--dim);
+}
+.darsteller__daten { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin-top: .65rem; font-size: .93rem; color: var(--muted); }
+.darsteller__bio {
+    margin-bottom: 0;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.darsteller__bio--offen { display: block; overflow: visible; }
+.darsteller__mehr {
+    padding: .3rem 0; border: 0; background: none;
+    color: var(--akzent-text); font: inherit; font-size: .9rem; cursor: pointer;
+}
+.darsteller .detail__chips { margin-top: .9rem; }
+
+/* Umschalter als Knoepfe: wie die Verweise im Bestand, nur ohne Neuladen. */
+.toggle button {
+    display: inline-flex; align-items: center; gap: .35rem;
+    padding: .28rem .9rem; border: 0; border-radius: 999px; background: none;
+    font: inherit; font-size: .88rem; color: var(--muted); cursor: pointer; white-space: nowrap;
+    transition: background .25s ease, color .25s ease;
+}
+.toggle button:hover { color: var(--text); }
+.toggle button[aria-pressed="true"] {
+    background: linear-gradient(90deg, rgba(1, 176, 253, .2), rgba(141, 18, 245, .16));
+    color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--edge-ok);
+}
+.toggle__zahl { font-size: .78rem; color: var(--dim); }
+.toggle button[aria-pressed="true"] .toggle__zahl { color: var(--ok-text); }
+.darsteller__sortierung { display: inline-flex; align-items: center; gap: .5rem; font-size: .88rem; color: var(--dim); }
+.darsteller__ansicht { margin-left: auto; }
+
+/* Die Auswahl bleibt beim Scrollen unter der Kopfleiste stehen: wer weit
+   unten den zehnten Titel waehlt, soll nicht nach oben muessen. */
+.darsteller__auswahl {
+    position: sticky; top: calc(var(--rand) * 2 + var(--topbar)); z-index: 30;
+    margin: 0 0 1.1rem;
+    border-color: var(--edge-ok); background: var(--glass-2);
+    box-shadow: var(--schatten-klein);
+    backdrop-filter: blur(16px);
+}
+.darsteller__luecke { flex: 1; }
+/* Die Quittung nach dem Aufnehmen: nur der Satz, ohne Knoepfe. */
+.darsteller__auswahl--erledigt button, .darsteller__auswahl--erledigt label { display: none; }
+.darsteller__meldung { margin-bottom: 1.1rem; }
+
+/* Was fehlt, steht blasser; ausgewaehlt wieder in voller Farbe. */
+.darsteller__titel .chip { margin-top: .45rem; }
+.darsteller__rolle { min-height: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.darsteller__bildlink { display: block; }
+.card--fehlt .card__art, .card--vorgemerkt .card__art, .card--angefragt .card__art {
+    opacity: .68;
+    transition: opacity .3s ease, transform .55s var(--gleiten), box-shadow .55s ease, border-color .3s ease;
+}
+.card--gewaehlt .card__art { opacity: 1; }
+a.darsteller__bildlink:hover .card__art, a.darsteller__bildlink:focus-visible .card__art {
+    transform: perspective(700px) translateY(-6px) rotateX(5deg) rotateY(-6deg);
+    border-color: var(--ring);
+    box-shadow: 0 18px 40px -14px rgba(1, 176, 253, .38), 0 10px 32px -14px rgba(251, 47, 121, .3);
+}
+a.darsteller__bildlink:hover .card__art::after { transform: translateX(330%) skewX(-12deg); }
+
+/* Die Liste: nach Jahrzehnten, die Spalten mit festen Breiten, damit Art
+   und Zustand untereinander stehen. */
+.darsteller__liste { padding: .3rem 1.5rem .9rem; }
+.darsteller__jahrzehnt {
+    padding: 1rem 0 .35rem;
+    font-size: .75rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--dim);
+}
+.darsteller__zeile { flex-wrap: wrap; gap: .35rem .9rem; }
+.darsteller__jahr { width: 2.6rem; flex: none; color: var(--dim); }
+.darsteller__zeilentitel { flex: 1 1 15rem; min-width: 0; font-weight: 500; }
+a.darsteller__zeilentitel:hover { color: var(--akzent-text); }
+.darsteller__zeilenrolle { flex: 1 1 12rem; min-width: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.darsteller__zeilenart { width: 8.2rem; flex: none; font-size: .82rem; color: var(--dim); }
+.darsteller__zeilenzustand { width: 8.4rem; flex: none; display: flex; justify-content: flex-end; }
+.darsteller__zeile--gewaehlt { background: color-mix(in srgb, var(--violett) 9%, transparent); }
+
+/* Kleinteile -------------------------------------------------------------- */
+
+.chip {
+    display: inline-block;
+    padding: .12rem .6rem;
+    font-family: var(--mono);
+    font-size: .78rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+    white-space: nowrap;
+    background: var(--veil);
+}
+.chip--beam  { border-color: var(--edge-ok);   color: var(--akzent-text); }
+.chip--ok    { border-color: var(--edge-ok);   color: var(--ok-text); }
+.chip--warn  { border-color: var(--edge-warn); color: var(--warn-text); }
+.chip--err   { border-color: var(--edge-err);  color: var(--err-text); }
+.chip--brass { border-color: var(--edge-warn); color: var(--warn-text); background: var(--tint-warn); }
+.chip--wahl {
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.chip--wahl:hover { border-color: var(--line-strong); color: var(--text); }
+.chip--wahl[aria-pressed="true"] {
+    border-color: var(--violett);
+    color: var(--text-strong);
+    background: color-mix(in srgb, var(--violett) 18%, transparent);
+}
+.sub--grund { color: var(--dim); font-size: .8rem; display: block; margin-top: .15rem; }
+
+.btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-height: 34px;
+    padding: .3rem 1rem;
+    text-align: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--veil);
+    color: var(--text);
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: border-color .25s ease, background .25s ease, box-shadow .3s ease, transform .2s ease, color .2s ease;
+}
+.btn:hover {
+    border-color: var(--ring);
+    background: var(--ok-flaeche);
+    color: var(--text-strong);
+    box-shadow: 0 0 22px -6px var(--ring);
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled, .btn:disabled:hover {
+    color: var(--dim);
+    background: var(--veil);
+    border-color: var(--line);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+/* Der Hauptknopf trägt das obere Band. Dunkle Schrift, weil Weiss auf Cyan
+   nicht lesbar wäre; ab und zu läuft ein Lichtstreif hindurch. */
+.btn--primary {
+    overflow: hidden;
+    border-color: transparent;
+    background: linear-gradient(90deg, #19f5fd, #01b0fd);
+    color: var(--auf-akzent);
+    font-weight: 650;
+    box-shadow: 0 10px 26px -12px rgba(1, 176, 253, .8);
+}
+.btn--primary::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+    transform: translateX(-120%) skewX(-18deg);
+    animation: fy-knopflicht 6s ease-in-out 2.5s infinite;
+    pointer-events: none;
+}
+.btn--primary:hover {
+    border-color: transparent;
+    background: linear-gradient(90deg, #19f5fd, #01b0fd);
+    color: var(--auf-akzent);
+    filter: brightness(1.07);
+    box-shadow: 0 14px 32px -12px rgba(1, 176, 253, .95);
+}
+.btn--primary:disabled::after { display: none; }
+.btn--small { min-height: 28px; padding: .14rem .75rem; font-size: .84rem; white-space: nowrap; }
+.btn--danger { border-color: var(--edge-err); color: var(--err-text); }
+.btn--danger:hover { background: var(--err); border-color: transparent; color: #fff; box-shadow: 0 0 22px -6px rgba(251, 47, 121, .7); }
+
+.nachweis {
+    display: flex; align-items: center; gap: .95rem;
+    max-width: 780px;
+    padding: .85rem 1.05rem; margin-bottom: .65rem;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--veil);
+}
+.nachweis img { height: 19px; width: auto; flex: none; }
+.nachweis__text { font-size: .88rem; color: var(--muted); line-height: 1.5; }
+.nachweis__text strong { color: var(--text); }
+
+.uebersicht__fuss {
+    display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap;
+    margin-top: 2.6rem; padding-top: .9rem;
+    border-top: 1px solid var(--line-soft);
+    font-size: .86rem;
+}
+.uebersicht__fuss a { color: var(--muted); }
+.uebersicht__fuss a:hover { color: var(--text-strong); }
+
+/* Auswahl in einem Dialog: Staffeln und Folgen einer Serie. */
+.blende {
+    position: fixed; inset: 0; z-index: 200;
+    display: grid; place-items: center; padding: 2rem 1rem;
+    background: rgba(4, 5, 9, .6);
+    backdrop-filter: blur(6px);
+    animation: fy-ein .25s ease;
+}
+.blende[hidden] { display: none; }
+.wahl {
+    width: 100%; max-width: 760px; max-height: 86vh;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--glass-kante);
+    border-radius: 22px;
+    background: var(--glass-2);
+    box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .8), var(--glanz);
+    backdrop-filter: blur(24px);
+    animation: fy-auf .35s var(--gleiten);
+}
+.wahl__kopf { display: flex; gap: 1rem; padding: 1.2rem 1.3rem; border-bottom: 1px solid var(--line); }
+.wahl__kopf img { width: 74px; border-radius: 10px; flex: none; align-self: flex-start; }
+.wahl__titel { margin: 0 0 .15rem; font-size: 1.4rem; font-weight: 760; font-stretch: 120%; letter-spacing: -.02em; }
+.wahl__quelle { font-size: .84rem; color: var(--dim); }
+.wahl__schnell { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .6rem; }
+.wahl__liste { flex: 1; overflow-y: auto; padding: .5rem 1.3rem; }
+.staffel { border-bottom: 1px solid var(--line-soft); }
+.staffel:last-child { border-bottom: 0; }
+.staffel__kopf { display: flex; align-items: center; gap: .7rem; padding: .6rem .3rem; cursor: pointer; border-radius: 10px; transition: background .2s ease; }
+.staffel__kopf:hover { background: var(--veil); }
+.staffel__name { font-weight: 600; font-size: 1rem; }
+.staffel__zahl { font-size: .86rem; color: var(--dim); margin-left: auto; }
+.staffel__pfeil { width: 1rem; color: var(--dim); font-size: .78rem; transition: transform .25s var(--gleiten); }
+.staffel--offen .staffel__pfeil { transform: rotate(90deg); }
+.folgen { display: none; padding: 0 0 .5rem 2.4rem; }
+.staffel--offen .folgen { display: block; animation: fy-fallen .25s ease; }
+.folge { display: flex; align-items: center; gap: .6rem; padding: .24rem .3rem; border-radius: 8px; font-size: .9rem; }
+.folge:hover { background: var(--veil); }
+.folge__nr { width: 3.4rem; flex: none; color: var(--dim); font-variant-numeric: tabular-nums; }
+.folge__titel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folge__datum { color: var(--dim); font-size: .82rem; white-space: nowrap; }
+.folge--kommt .folge__titel { color: var(--muted); }
+.folge--da { opacity: .55; }
+.wahl__fuss {
+    display: flex; align-items: center; gap: .8rem;
+    padding: .95rem 1.3rem;
+    border-top: 1px solid var(--line);
+    background: var(--veil);
+}
+.wahl__bilanz { font-size: .92rem; }
+input[type="checkbox"].haken { width: 15px; height: 15px; flex: none; cursor: pointer; accent-color: var(--akzent); }
+
+/* Kalender ---------------------------------------------------------------- */
+
+.kal__raster {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: .7rem;
+    margin-bottom: 1.4rem;
+}
+.kal__monat { display: flex; align-items: baseline; gap: .6rem; }
+.kal__monat .dim { letter-spacing: 0; text-transform: none; font-size: .8rem; }
+.kal__tag {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--veil);
+    transition: transform .35s var(--gleiten), border-color .3s ease, box-shadow .35s ease;
+    animation: fy-auf .45s var(--gleiten) backwards;
+}
+.kal__tag:hover { transform: translateY(-3px); border-color: var(--line-strong); box-shadow: var(--schatten-klein); }
+.kal__tag--heute { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), 0 0 26px -6px var(--ring); }
+.kal__bild { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+.kal__bild.an { opacity: 1; pointer-events: auto; }
+.kal__bild img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 6s ease; }
+.kal__bild.an img { transform: scale(1.06); }
+.kal__ohne { position: absolute; inset: 0; background: var(--veil-2); }
+.kal__bild::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, .05) 52%, rgba(0, 0, 0, .9) 100%);
+}
+.kal__link { position: absolute; inset: 0; z-index: 2; }
+.kal__datum {
+    position: absolute; top: .45rem; left: .5rem; z-index: 3; pointer-events: none;
+    font-size: .84rem; font-weight: 700; font-stretch: 115%;
+    color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+.kal__unten { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: .5rem .55rem .55rem; pointer-events: none; }
+/* Trägt die Kachel einen Knopf zum Vormerken, rückt der Titel darüber. Vorher
+   lag der Knopf quer über dem Titel. */
+.kal__tag:has(.kal__vormerken, .kal__vorgemerkt) .kal__unten { padding-bottom: 2.35rem; }
+.kal__titel { color: #fff; font-size: .84rem; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.kal__sub { display: block; font-size: .76rem; font-weight: 400; opacity: .85; }
+.kal__art {
+    display: inline-block; margin-bottom: .3rem;
+    padding: .08rem .38rem; border-radius: 5px;
+    font-size: .7rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 700;
+    color: #07080d;
+}
+.kal__art--kino  { background: #fbb841; }
+.kal__art--heim  { background: #8d12f5; color: #fff; }
+.kal__art--da    { background: #19f5fd; }
+.kal__art--kommt { background: #a7b1c0; }
+.kal__art--laedt { background: #01b0fd; }
+.kal__art--fehlt { background: #fb2f79; }
+.kal__art--start { background: #4012f7; color: #fff; }
+.kal__mehr {
+    position: absolute; z-index: 4; top: .45rem; right: .5rem;
+    padding: .05rem .32rem; border-radius: 5px;
+    font-size: .7rem; font-weight: 600; color: #fff;
+    background: rgba(0, 0, 0, .5);
+}
+.kal__punkte { position: absolute; z-index: 4; bottom: .38rem; right: .5rem; display: flex; gap: .22rem; }
+.kal__punkte i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 255, 255, .45); cursor: pointer; transition: background .2s ease, transform .2s ease; }
+.kal__punkte i.an { background: #fff; transform: scale(1.3); }
+.kal__pfeil {
+    position: absolute; z-index: 5; top: 50%; transform: translateY(-50%);
+    width: 24px; height: 36px; border: 0; border-radius: 8px;
+    background: rgba(0, 0, 0, .45); color: #fff; cursor: pointer;
+    opacity: 0; transition: opacity .2s ease; font-size: .9rem; line-height: 1;
+}
+.kal__tag:hover .kal__pfeil, .kal__pfeil:focus-visible { opacity: 1; }
+.kal__pfeil--links { left: .3rem; }
+.kal__pfeil--rechts { right: .3rem; }
+.kal__vormerken, .kal__vorgemerkt {
+    position: absolute; z-index: 5; left: .5rem; right: auto; bottom: .5rem;
+    padding: .2rem .55rem;
+    border: 0; border-radius: 999px;
+    font: inherit; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    cursor: pointer;
+    background: linear-gradient(90deg, #19f5fd, #01b0fd);
+    color: #04121a;
+    box-shadow: 0 6px 16px -8px rgba(1, 176, 253, .9);
+    transition: filter .2s ease, transform .2s ease;
+}
+.kal__vormerken:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.kal__vorgemerkt { background: rgba(0, 0, 0, .55); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); cursor: default; }
+.kal__vormerken:disabled { opacity: .7; cursor: default; }
+.legend .kal__punkt { display: inline-block; width: 8px; height: 8px; margin-right: .45rem; border-radius: 50%; vertical-align: 0; }
+.kal__punkt--da    { background: #19f5fd; }
+.kal__punkt--fehlt { background: #fb2f79; }
+.kal__punkt--kommt { background: var(--muted); }
+.kal__punkt--kino  { background: #fbb841; }
+.kal__punkt--heim  { background: #8d12f5; }
+.kal__punkt--start { background: #4012f7; }
+
+/* Aufgaben auf der Systemseite ------------------------------------------- */
+
+.auftraege {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+    gap: .75rem;
+    margin-bottom: 1.7rem;
+}
+.auftrag {
+    display: flex;
+    flex-direction: column;
+    padding: .85rem .95rem .75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--veil);
+    box-shadow: var(--glanz);
+    transition: border-color .25s ease, transform .25s var(--gleiten), background .25s ease;
+}
+.auftrag:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.auftrag--laeuft {
+    border-color: var(--edge-ok);
+    background: linear-gradient(135deg, rgba(1, 176, 253, .08), rgba(141, 18, 245, .06)), var(--veil-2);
+    box-shadow: 0 0 26px -12px var(--ring), var(--glanz);
+}
+.auftrag__kopf { display: flex; align-items: baseline; gap: .5rem; }
+.auftrag__titel {
+    flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-weight: 650; font-stretch: 110%; font-size: 1rem;
+}
+.auftrag__takt { font-size: .76rem; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+.auftrag__takt--hand { color: var(--warn-text); letter-spacing: .06em; }
+.auftrag__name { font-size: .78rem; color: var(--dim); }
+.auftrag__fuss { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .6rem; }
+.auftrag__zeit { font-size: .82rem; color: var(--dim); }
+
+.medien { margin: -.15rem 0 .5rem 1.6rem; font-size: .86rem; }
+.medien > summary { cursor: pointer; padding: .2rem 0; color: var(--dim); font-family: var(--mono); }
+.medien > summary:hover { color: var(--text); }
+.medien__liste {
+    display: grid; grid-template-columns: max-content 1fr; gap: .25rem .9rem;
+    margin: .45rem 0 .25rem; padding: .65rem .85rem;
+    border: 1px solid var(--line-soft); border-radius: 12px;
+    background: var(--veil);
+}
+.medien__liste dt { color: var(--dim); }
+.medien__liste dd { margin: 0; }
+
+/* Formulare --------------------------------------------------------------- */
+
+.field {
+    min-height: 36px;
+    padding: .4rem .8rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 11px;
+    background: var(--veil);
+    color: var(--text);
+    font: inherit;
+    font-size: .95rem;
+    transition: border-color .25s ease, box-shadow .3s ease, background .25s ease;
+}
+.field:hover { border-color: color-mix(in srgb, var(--akzent) 30%, var(--line-strong)); }
+.field:focus {
+    outline: none;
+    border-color: var(--ring);
+    background: var(--veil-2);
+    box-shadow: 0 0 0 3px var(--tint-ok), 0 0 24px -8px var(--ring);
+}
+.field::placeholder { color: var(--dim); }
+select.field {
+    appearance: none;
+    padding-right: 2rem;
+    background-image:
+        linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+}
+select.field option { background: var(--ink-2); color: var(--text); }
+textarea.field { line-height: 1.5; }
+
+.toggle { display: flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--veil); }
+.toggle a { padding: .28rem .9rem; border-radius: 999px; font-size: .88rem; color: var(--muted); transition: background .25s ease, color .25s ease; }
+.toggle a:hover { color: var(--text); }
+.toggle a[aria-current="true"] { background: linear-gradient(90deg, rgba(1, 176, 253, .2), rgba(141, 18, 245, .16)); color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--edge-ok); }
+
+.filters { display: flex; gap: .55rem; align-items: center; margin-bottom: 1.3rem; flex-wrap: wrap; }
+.filters--aufgaben { margin-top: 1.25rem; }
+
+/* Leer: das Doppelband des Logos als stilles Zeichen darüber. */
+.empty {
+    padding: 2.8rem 1rem 3rem;
+    text-align: center;
+    color: var(--muted);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--veil);
+}
+.empty::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 28px;
+    margin: 0 auto 14px;
+    background:
+        linear-gradient(90deg, #01b0fd, #19f5fd) 8px 2px / 32px 9px no-repeat,
+        linear-gradient(90deg, #8d12f5, #fb2f79, #fbb841) 0 16px / 24px 9px no-repeat;
+    transform: skewX(-24deg);
+    opacity: .85;
+}
+.empty strong { display: block; margin-bottom: .35rem; color: var(--text); font-weight: 600; font-size: 1.12rem; font-stretch: 115%; }
+
+/* Hinweise tragen vorne eine schräge Marke in der Farbe ihres Zustands. */
+.note {
+    position: relative;
+    margin-bottom: 1.3rem;
+    padding: .8rem 1rem .8rem 2.35rem;
+    border: 1px solid var(--edge-warn);
+    border-radius: 14px;
+    background: var(--tint-warn);
+    font-size: .95rem;
+}
+.note::before {
+    content: '';
+    position: absolute;
+    left: 1rem;
+    top: 1.12rem;
+    width: 11px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--warn);
+    transform: skewX(-18deg);
+}
+.note--err { border-color: var(--edge-err); background: var(--tint-err); }
+.note--err::before { background: var(--err); }
+.note--ok { border-color: var(--edge-ok); background: var(--tint-ok); }
+.note--ok::before { background: linear-gradient(90deg, #01b0fd, #19f5fd); }
+.note--warn { border-color: var(--edge-warn); background: var(--tint-warn); }
+.note__weg { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+
+.subnav {
+    display: flex;
+    gap: 2px;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    margin: -.3rem 0 1.5rem;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--veil);
+}
+.subnav a {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .38rem .95rem;
+    border-radius: 14px;
+    font-size: .92rem;
+    color: var(--muted);
+    transition: background .25s ease, color .25s ease;
+}
+.subnav a:hover { background: var(--veil-2); color: var(--text); }
+.subnav a[aria-current="true"] {
+    background: linear-gradient(90deg, rgba(1, 176, 253, .2), rgba(141, 18, 245, .15));
+    color: var(--text-strong);
+    box-shadow: inset 0 0 0 1px var(--edge-ok);
+}
+
+.tafel {
+    max-width: 940px;
+    margin-bottom: 1rem;
+    padding: 1.35rem 1.5rem;
+    border: 1px solid var(--glass-kante);
+    border-radius: 18px;
+    background: var(--glass);
+    box-shadow: var(--schatten-klein), var(--glanz);
+    backdrop-filter: blur(16px);
+    animation: fy-auf .45s var(--gleiten) backwards;
+}
+/* Wo eine Tafel neben Kacheln steht, die die volle Breite nutzen, fällt die
+   Begrenzung weg. */
+.tafel--breit { max-width: none; }
+.bericht {
+    display: block;
+    width: 100%;
+    resize: vertical;
+    font-family: var(--mono);
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.tafel__kopf {
+    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+    padding-bottom: .95rem; margin-bottom: 1.05rem;
+    border-bottom: 1px solid var(--line-soft);
+}
+.tafel__kopf strong { font-stretch: 115%; font-size: 1.1rem; font-weight: 650; }
+.tafel__fuss {
+    display: flex; align-items: center; gap: .55rem; flex-wrap: wrap;
+    margin-top: 1.4rem; padding-top: 1rem;
+    border-top: 1px solid var(--line-soft);
+}
+.tafel__zeile { display: flex; align-items: center; gap: .6rem; margin-top: .7rem; flex-wrap: wrap; }
+.tafel .eyebrow:first-child,
+.tafel > input[type="hidden"]:first-child + .eyebrow { margin-top: 0; }
+
+.felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(232px, 1fr)); gap: .9rem 1.1rem; }
+.feld { display: flex; flex-direction: column; gap: .3rem; }
+.feld label { font-size: .86rem; font-weight: 600; color: var(--text-strong); }
+.feld .field { width: 100%; }
+.feld__hinweis { font-size: .84rem; color: var(--dim); line-height: 1.45; }
+.pruefung { font-size: .9rem; color: var(--muted); }
+.pruefung--ok { color: var(--ok-text); }
+.pruefung--err { color: var(--err-text); }
+
+/* Felder nebeneinander, ein Prüfknopf auf Höhe der Eingabe. Das Ergebnis
+   der Prüfung bekommt eine eigene Zeile darunter: neben dem Knopf schob es
+   ihn sonst beim Erscheinen in die nächste Zeile. */
+.feldreihe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .6rem 1rem; }
+.feldreihe > .feld { flex: 1 1 13rem; min-width: 0; }
+.feldreihe > .feld--schmal { flex: 0 1 10rem; }
+.feldreihe > .btn { margin-top: 1.9rem; }
+.feldreihe > .pruefung { flex-basis: 100%; }
+.feldreihe > .pruefung:empty { display: none; }
+.feldreihe--knopf { justify-content: flex-end; }
+.feldreihe--knopf > .btn { margin-top: 0; }
+.feldreihe--knopf > .pruefung { text-align: right; }
+
+/* Einstellungen, Metadaten: Quelle und Rückfall je Art in einem Raster. */
+.quellenraster {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1fr);
+    gap: .6rem 1.1rem;
+    align-items: center;
+}
+.quellenraster .field { width: 100%; }
+.quellenraster__kopf { font-size: .86rem; font-weight: 600; color: var(--text-strong); }
+.quellenraster__zeile { font-size: .86rem; font-weight: 600; color: var(--muted); }
+.quellenraster__hinweis { margin: .55rem 0 0 6.6rem; }
+
+/* Zugänge: je Quelle, ob sie bereit ist, ihr Schlüssel und ihr Prüfknopf. */
+.zugaenge { display: flex; flex-direction: column; gap: .65rem; }
+.zugang {
+    display: flex; flex-wrap: wrap; gap: .75rem 1.25rem;
+    padding: .9rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+.zugang__quelle { flex: 1 1 230px; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+.zugang__name { display: flex; align-items: center; gap: .5rem; color: var(--text-strong); }
+.zugang > .feldreihe { flex: 2 1 330px; min-width: 0; }
+
+/* Erklärungen, die man nicht jedes Mal lesen muss: eingeklappt. */
+.mehr { margin-top: .3rem; }
+.mehr > summary { width: fit-content; cursor: pointer; color: var(--akzent-text); font-size: .84rem; font-weight: 600; }
+.mehr > summary:hover { color: var(--text-strong); }
+.mehr > p { margin: .35rem 0 0; max-width: 46rem; font-size: .84rem; line-height: 1.5; color: var(--muted); }
+
+.schalterliste { display: flex; flex-direction: column; gap: .65rem; }
+
+@media (max-width: 560px) {
+    .quellenraster { grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr); gap: .5rem .7rem; }
+    .quellenraster__hinweis { margin-left: 0; }
+}
+
+.qualitaeten { display: flex; flex-wrap: wrap; gap: .45rem; }
+.qualitaet {
+    position: relative;
+    padding: .22rem .8rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--veil);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: .84rem;
+    cursor: pointer;
+    transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+.qualitaet:hover { color: var(--text); border-color: var(--line-strong); }
+.qualitaet input { position: absolute; opacity: 0; pointer-events: none; }
+.qualitaet--on,
+.qualitaet:has(input:checked) { border-color: var(--ring); color: var(--akzent-text); background: var(--tint-ok); }
+.qualitaet:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(212px, 1fr)); gap: .75rem; }
+.choices--flat { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    padding: .85rem .95rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--veil);
+    font-size: .95rem;
+    cursor: pointer;
+    transition: border-color .25s ease, background .25s ease, transform .25s var(--gleiten);
+}
+.choice:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.choice--on,
+.choice:has(input:checked) { border-color: var(--ring); background: var(--ok-flaeche); box-shadow: inset 0 0 0 1px var(--edge-ok); }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.choice strong { display: block; font-weight: 600; }
+.choice .dim { font-size: .84rem; }
+/* Die Vorschau eines Farbschemas zeigt die beiden Bänder auf dessen Grund. */
+.choice__probe {
+    position: relative;
+    width: 46px;
+    height: 32px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+}
+.choice__probe::before, .choice__probe::after {
+    content: '';
+    position: absolute;
+    left: 9px;
+    height: 6px;
+    border-radius: 1px 4px 4px 1px;
+    transform: skewX(-28deg);
+}
+.choice__probe::before { top: 9px; width: 28px; background: linear-gradient(90deg, #01b0fd, #19f5fd); }
+.choice__probe::after { top: 18px; width: 20px; background: linear-gradient(90deg, #8d12f5, #fb2f79, #fbb841); }
+.choice__probe--dark  { background: #0b0d14; }
+.choice__probe--light { background: #f4f5f9; }
+.choice__probe--auto  { background: linear-gradient(105deg, #0b0d14 0 50%, #f4f5f9 50% 100%); }
+
+.switch {
+    display: flex;
+    align-items: center;
+    gap: .9rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--veil);
+    cursor: pointer;
+    font-size: .95rem;
+    transition: border-color .25s ease, background .25s ease;
+}
+.switch:hover { border-color: var(--line-strong); background: var(--veil-2); }
+.stand { width: 62px; flex: none; text-align: right; line-height: 1.2; }
+.stand strong { display: block; font-size: .98rem; font-weight: 650; }
+.stand span { font-size: .78rem; color: var(--dim); }
+/* Schalter halten Abstand zueinander, und mehr davon zu einem Feldraster:
+   das eine ist eine Aufzählung, das andere ein Themenwechsel. */
+.switch { margin-top: .5rem; }
+.felder + .switch,
+.tafel__fuss + .switch { margin-top: 1.1rem; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch strong { display: block; font-weight: 600; }
+.switch .dim { font-size: .84rem; }
+.switch__track {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--veil-3);
+    border: 1px solid var(--line-strong);
+    transition: background .3s ease, border-color .3s ease;
+}
+.switch__knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform .35s var(--federn), background .3s ease;
+}
+.switch input:checked + .switch__track { background: var(--band); border-color: transparent; }
+.switch input:checked + .switch__track .switch__knob { transform: translateX(18px); background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+.switch input:focus-visible + .switch__track { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Assistent --------------------------------------------------------------- */
+
+.subnav--schritte a { display: flex; align-items: center; gap: .5rem; }
+.subnav__zahl {
+    width: 20px; height: 20px; flex: none;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    font-size: .74rem; font-weight: 700;
+    background: var(--veil-3); color: var(--dim);
+}
+.subnav--schritte a[aria-current="true"] .subnav__zahl { background: linear-gradient(90deg, #19f5fd, #01b0fd); color: #04121a; }
+.befund { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--line-soft); }
+.befund__leiste { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.befund__rat {
+    display: block;
+    margin-top: .4rem;
+    padding: .5rem .8rem;
+    border-radius: 10px;
+    background: var(--tint-warn);
+    color: var(--muted);
+    font-size: .92rem;
+    line-height: 1.5;
+}
+.befund .row__title strong { display: block; font-weight: 600; }
+.befund .row__title .dim { display: block; font-size: .92rem; line-height: 1.5; }
+.befund__stufen { margin-top: 1rem; }
+.befund__stufen .row { align-items: flex-start; }
+.befund__stufen .mark { margin-top: .45rem; }
+.befund__stufen .row__title { white-space: normal; }
+.befund__hinweis { font-size: .8rem; margin: 0 0 .7rem; }
+.aufruf { margin-bottom: .85rem; }
+.aufruf__kopf { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-size: .88rem; }
+.aufruf__kopf .release { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.aufruf__rumpf {
+    margin: .45rem 0 0;
+    padding: .65rem .85rem;
+    max-height: 11rem;
+    overflow-y: auto;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    background: var(--veil);
+    font-family: var(--mono);
+    font-size: .8rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--muted);
+}
+
+/* Zuordnen ---------------------------------------------------------------- */
+
+.card--gewaehlt .card__art { outline: 2px solid var(--cyan); outline-offset: 3px; box-shadow: 0 0 26px -6px var(--ring); }
+.card__text { margin: .4rem 0 .65rem; font-size: .88rem; line-height: 1.5; color: var(--muted); }
+.card__body .btn--small { width: 100%; }
+.zeile--abgelehnt { opacity: .62; transition: opacity .2s ease; }
+.zeile--abgelehnt:hover { opacity: 1; }
+
+/* Entdecken --------------------------------------------------------------- */
+
+.entd__kopf { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.05rem; }
+.entd__filter { display: flex; gap: .35rem; flex-wrap: wrap; }
+.entd__filter button {
+    padding: .3rem .8rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--veil);
+    color: var(--text);
+    font: inherit;
+    font-size: .84rem;
+    cursor: pointer;
+    transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.entd__filter button:hover { border-color: var(--line-strong); }
+.entd__filter button.an { background: linear-gradient(90deg, #19f5fd, #01b0fd); color: #04121a; border-color: transparent; }
+.entd__filter button small { opacity: .65; margin-left: .25rem; }
+.entd__sort { margin-left: auto; display: flex; gap: .4rem; align-items: center; font-size: .86rem; }
+.entd__sort select { font-size: .86rem; padding: .25rem .5rem; }
+/* Ein Block je Werk (0.8.17): das Poster einmal und gross, daneben was das
+   Werk ist, darunter seine Releases. Vorher stand dasselbe kleine Poster an
+   jedem Release desselben Films, gruppiert war nach Art des Releases. */
+.werkblock {
+    display: flex; flex-wrap: wrap; gap: 1.1rem 1.4rem;
+    margin-bottom: 1rem; padding: 1rem;
+    border: 1px solid var(--glass-kante); border-radius: 22px;
+    background: var(--glass);
+    box-shadow: var(--schatten-klein), var(--glanz);
+    backdrop-filter: blur(16px);
+    animation: fy-auf .45s var(--gleiten) backwards;
+}
+/* Bei langen Listen wandert das Poster mit, unter der Kopfleiste. */
+.werkblock__bild { flex: none; width: 150px; position: sticky; top: calc(var(--rand) + var(--topbar) + 1rem); align-self: flex-start; }
+.werkblock__poster { width: 100%; aspect-ratio: 2 / 3; border-radius: 14px; transition: transform .35s var(--gleiten); }
+.werkblock__poster:has(img) { border-color: transparent; box-shadow: 0 22px 40px -22px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.werkblock:hover .werkblock__poster:has(img) { transform: translateY(-3px); }
+.werkblock__poster.werkbild--keins { align-content: center; gap: .55rem; }
+.werkblock__poster.werkbild--keins svg { width: 34px; }
+.werkblock__poster.werkbild--keins::after { content: 'kein Poster gefunden'; font-size: .78rem; color: var(--dim); }
+.werkblock--erledigt .werkblock__poster { filter: saturate(.35); opacity: .78; }
+.werkblock__inhalt { container: werk / inline-size; flex: 1 1 28rem; min-width: 0; display: flex; flex-direction: column; }
+.werkblock__kopf { display: flex; align-items: flex-start; gap: .9rem; padding: .1rem .3rem .75rem .4rem; border-bottom: 1px solid var(--line); }
+.werkblock__kopf .chip { flex: none; margin-top: .3rem; }
+.werkblock__name { flex: 1; min-width: 0; }
+.werkblock__titel { margin: 0; font-size: 1.45rem; font-weight: 720; font-stretch: 112%; letter-spacing: -.02em; line-height: 1.2; color: var(--text-strong); }
+.werkblock__jahr { font-weight: 400; font-stretch: 100%; letter-spacing: 0; color: var(--dim); }
+.werkblock__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; margin-top: .4rem; font-size: .84rem; color: var(--dim); }
+.werkblock__art {
+    padding: 0 .5rem; border: 1px solid var(--line-strong); border-radius: 6px;
+    font-size: .69rem; font-weight: 700; letter-spacing: .12em; line-height: 1.75; text-transform: uppercase;
+    color: var(--muted);
+}
+.werkblock__urteil--gut { color: var(--ok-text); }
+.werkblock__urteil--keins { color: var(--warn-text); }
+.werkblock__abschnitt { margin: .8rem 0 .2rem .4rem; font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+/* Eingeklappt sind die Eintraege ab dem vierten; der Knopf klappt sie auf. */
+.werkblock:not(.werkblock--offen) .ist-weiter { display: none; }
+.werkblock--offen .ist-weiter { animation: fy-fallen .25s ease; }
+.werkblock__mehr {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: .45rem;
+    min-height: 36px; margin-top: .35rem; padding: 0 .8rem;
+    border: 0; border-radius: 999px; background: transparent;
+    color: var(--ok-text); font: inherit; font-size: .84rem; font-weight: 600;
+    cursor: pointer; transition: background .2s ease;
+}
+.werkblock__mehr:hover { background: var(--veil-2); }
+.werkblock__mehr svg { transition: transform .25s var(--gleiten); }
+.werkblock--offen .werkblock__mehr svg { transform: rotate(180deg); }
+.werkblock__auf, .werkblock--offen .werkblock__zu { display: none; }
+.werkblock--offen .werkblock__auf { display: inline; }
+.folgeblock { border-bottom: 1px solid var(--line-soft); }
+.folgeblock__kopf { display: flex; align-items: center; gap: .55rem; padding: .32rem .2rem .32rem 0; cursor: pointer; border-radius: 8px; }
+.folgeblock__kopf:hover { background: var(--veil); }
+.folgeblock__pfeil { width: .8rem; color: var(--dim); font-size: .7rem; transition: transform .25s var(--gleiten); }
+.folgeblock--offen .folgeblock__pfeil { transform: rotate(90deg); }
+.folgeblock__nr { width: 4.2rem; flex: none; font-size: .86rem; font-weight: 600; }
+.folgeblock__rest { margin-left: auto; font-size: .8rem; color: var(--dim); white-space: nowrap; }
+.folgeblock__weitere { display: none; padding-left: 1.4rem; }
+.folgeblock--offen .folgeblock__weitere { display: block; animation: fy-fallen .25s ease; }
+/* Ein Treffer: vorne ein schmaler, schräger Streifen für das Urteil. */
+/* Die Zahlen in festen Spalten, damit sie in einem Werkblock untereinander
+   stehen; ihre Huelle .trf__fakten loest sich dafuer auf. Wird der Block
+   schmal, ruecken sie geschlossen unter den Namen (Containerabfrage unten). */
+.trf { display: grid; grid-template-columns: 5px minmax(0, 1fr) 8rem 3.8rem 5.8rem 6.6rem 8.8rem; align-items: center; gap: .7rem; padding: .48rem .6rem .48rem .4rem; border-radius: 10px; transition: background .2s ease; }
+.trf__fakten { display: contents; }
+.trf__quali { min-width: 0; }
+.trf__sprachen { overflow: hidden; text-overflow: ellipsis; }
+.trf__tun { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; }
+@container werk (max-width: 900px) {
+    .trf { grid-template-columns: 5px minmax(0, 1fr); row-gap: .3rem; }
+    .trf__urteil { grid-row: span 2; align-self: stretch; height: auto; }
+    .trf__fakten { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; }
+    .trf__fakten .trf__zahl { text-align: left; }
+    .trf__fakten .trf__zahl small { display: inline; margin-left: .35rem; }
+    .trf__tun { margin-left: auto; }
+}
+.trf + .trf { border-top: 1px solid var(--line-soft); }
+.trf:hover { background: var(--veil); }
+.trf--empfohlen { background: color-mix(in srgb, var(--ok) 9%, transparent); }
+.trf--aus, .trf--vorhanden { opacity: .5; }
+.trf__urteil { width: 5px; height: 26px; border-radius: 2px; background: var(--track); transform: skewX(-14deg); }
+.trf__urteil--gut { background: linear-gradient(180deg, #19f5fd, #01b0fd); }
+.trf__urteil--unter { background: var(--warn); }
+.trf__urteil--sprache { background: var(--violett); }
+.trf__urteil--aus, .trf__urteil--vorhanden { background: var(--dim); }
+.trf__titel { min-width: 0; }
+.trf__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; font-family: var(--mono); }
+.trf__warum { margin-top: .12rem; font-size: .8rem; color: var(--dim); }
+.trf__warum--gut { color: var(--ok-text); }
+.trf__warum--unter { color: var(--warn-text); }
+.trf__warum--sprache { color: color-mix(in srgb, var(--violett) 55%, var(--text)); }
+.trf__zahl { font-size: .84rem; text-align: right; white-space: nowrap; }
+.trf__zahl small { display: block; font-size: .74rem; color: var(--dim); font-variant-numeric: normal; }
+.trf .btn { padding: .2rem .65rem; font-size: .8rem; min-height: 28px; }
+/* Poster unter Entdecken (seit 0.8.16): gleiches Werk, gleiches Bild, je
+   Werk einmal geholt. Der Platz steht fest, damit nichts springt, wenn es
+   nachkommt; bis dahin schimmert er, ohne Bild bleibt ein gestrichelter
+   Rahmen. Am Schreibtisch steht es seit 0.8.17 einmal je Werkblock. */
+.werkbild {
+    display: grid; place-items: center; overflow: hidden; box-sizing: border-box;
+    border: 1px solid var(--line); background: var(--veil-2); color: var(--dim);
+}
+.werkbild img { display: block; width: 100%; height: 100%; object-fit: cover; animation: fy-ein .35s ease; }
+.werkbild--laedt {
+    background: linear-gradient(110deg, var(--veil) 30%, var(--line-strong) 50%, var(--veil) 70%) 0 0 / 200% 100%;
+    animation: fy-fluss 1.4s linear infinite;
+}
+.werkbild--keins { border-style: dashed; border-color: var(--line-strong); }
+.werkbild--keins svg { width: 45%; height: auto; }
+@media (prefers-reduced-motion: reduce) {
+    .werkbild--laedt, .werkbild img { animation: none; }
+}
+.marke--empfohlen {
+    padding: .04rem .34rem;
+    border: 1px solid var(--ok);
+    border-radius: 5px;
+    font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--ok-text);
+}
+.uebergabe { display: flex; align-items: center; gap: .5rem; font-size: .86rem; color: var(--dim); }
+.uebergabe select { width: auto; padding: .25rem .5rem; font-size: .86rem; }
+.auskunft { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .95rem; }
+.auskunft__zeile {
+    display: inline-flex; align-items: baseline; gap: .4rem;
+    padding: .2rem .75rem;
+    border: 1px solid var(--line-soft); border-radius: 999px;
+    font-size: .82rem; color: var(--dim);
+}
+.auskunft__zeile strong { color: var(--text); font-weight: 600; }
+.auskunft__zeile--leer { border-color: var(--edge-warn); color: var(--warn-text); }
+.auskunft__zeile--leer strong { color: var(--warn-text); }
+.auskunft__kat { opacity: .75; }
+.auskunft__zeile--fehler { border-color: var(--edge-err); color: var(--err-text); }
+.auskunft__zeile--fehler strong { color: var(--err-text); }
+.stufen { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.stufen__pfeil { color: var(--dim); font-size: .88rem; }
+.stufen__profil { color: var(--dim); font-size: .8rem; }
+@media (max-width: 1100px) { .stufen__profil { display: none; } }
+
+/* Protokoll, eingeklappt ---------------------------------------------------- */
+
+.protokoll > summary {
+    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+    padding: .65rem .85rem;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--veil);
+    font-size: .92rem;
+    cursor: pointer;
+    list-style: none;
+    transition: background .2s ease;
+}
+.protokoll > summary::-webkit-details-marker { display: none; }
+.protokoll > summary:hover { background: var(--veil-2); }
+.protokoll__pfeil { color: var(--dim); font-size: .78rem; transition: transform .25s var(--gleiten); }
+.protokoll[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
+.protokoll[open] .protokoll__pfeil { transform: rotate(90deg); }
+.protokoll__letzte { margin-left: auto; font-size: .82rem; }
+.protokoll > .rows { border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+
+/* Reihen und Vorschau ------------------------------------------------------ */
+
+.reihenzeile { margin: 1.7rem 0 .4rem; }
+.reihenzeile__band { display: flex; gap: .9rem; overflow-x: auto; padding: 4px 2px .55rem; scroll-snap-type: x proximity; }
+.reihenteil { flex: 0 0 132px; scroll-snap-align: start; }
+.reihenteil__bild {
+    display: block; width: 132px; aspect-ratio: 2 / 3;
+    overflow: hidden; border-radius: 12px;
+    background: var(--veil-2); border: 1px solid var(--line-soft);
+    transition: opacity .2s ease, transform .35s var(--gleiten), box-shadow .35s ease;
+}
+.reihenteil__bild:hover { transform: translateY(-3px); box-shadow: var(--schatten-klein); }
+.reihenteil__bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.reihenteil__titel { margin-top: .45rem; font-size: .88rem; line-height: 1.25; }
+.reihenteil__jahr { margin-bottom: .35rem; font-size: .8rem; color: var(--dim); }
+.reihenteil--fehlt .reihenteil__bild,
+.reihenteil--vorgemerkt .reihenteil__bild { opacity: .68; }
+.reihenteil--gewaehlt .reihenteil__bild { opacity: 1; }
+/* Gewählt trägt das Poster dazu den Rand des oberen Bandes. */
+.reihenteil--gewaehlt .reihenteil__bild { box-shadow: 0 0 0 2px var(--cyan); }
+.reihenteil--gewaehlt .reihenteil__bild:hover { box-shadow: 0 0 0 2px var(--cyan), var(--schatten-klein); }
+
+.vorschau { display: flex; gap: 1.7rem; flex-wrap: wrap; align-items: flex-start; }
+.vorschau__bild {
+    flex: 0 0 220px; aspect-ratio: 2 / 3;
+    overflow: hidden; border-radius: 14px;
+    background: var(--veil-2); border: 1px solid var(--line-soft);
+    box-shadow: var(--schatten);
+}
+.vorschau__bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vorschau__text { flex: 1 1 320px; }
+
+.chipwahl {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: .16rem 1.5rem .16rem .65rem;
+    border: 1px solid var(--edge-warn);
+    border-radius: 999px;
+    background-color: var(--tint-warn);
+    color: var(--warn-text);
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+    background-image:
+        linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: calc(100% - 12px) 52%, calc(100% - 8px) 52%;
+    background-size: 4px 4px, 4px 4px;
+    background-repeat: no-repeat;
+}
+.chipwahl option { background: var(--ink-2); color: var(--text); }
+.chipwahl:disabled { opacity: .6; cursor: default; }
+.chipwahl__hinweis { font-size: .8rem; color: var(--ok-text); }
+.ansichtwahl { display: flex; gap: .4rem; flex-wrap: wrap; }
+.ansichtwahl .btn.an { background: linear-gradient(90deg, #19f5fd, #01b0fd); border-color: transparent; color: #04121a; }
+
+/* Seitenwahl unter langen Listen. Die aktuelle Seite trägt das obere Band. */
+.pager { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; margin: 1.1rem 0 .4rem; font-size: .9rem; }
+.pager__stand { margin-right: auto; color: var(--dim); font-size: .84rem; }
+.pager a,
+.pager span[aria-current],
+.pager__aus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 .75rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+}
+.pager a { border-color: var(--line); background: var(--veil); color: var(--text); transition: border-color .25s ease, background .25s ease, color .2s ease, transform .2s ease; }
+.pager a:hover { border-color: var(--ring); background: var(--ok-flaeche); color: var(--text-strong); transform: translateY(-1px); }
+.pager span[aria-current] { background: linear-gradient(90deg, #19f5fd, #01b0fd); color: var(--auf-akzent); font-weight: 650; }
+.pager__aus { color: var(--dim); opacity: .55; }
+.pager__luecke { padding: 0 .2rem; color: var(--dim); }
+
+/* Handyansicht ------------------------------------------------------------ */
+
+body.handy { background: var(--ink); }
+/* Auf dem Telefon kleiner und weniger weich gezeichnet: dieselben Bänder,
+   aber ohne dass der Weichzeichner die ganze Breite füllen muss. */
+body.handy::after { right: -45vw; top: -10vh; width: 150vw; height: 46vh; filter: blur(44px); }
+
+.h { min-height: 100vh; }
+.h__inhalt { padding-bottom: calc(6.6rem + env(safe-area-inset-bottom, 0px)); }
+.h__hinweis { margin: 1rem 1rem 0; }
+.h__kopf {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: .7rem;
+    padding: calc(.7rem + env(safe-area-inset-top, 0px)) .95rem .7rem;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .5), transparent);
+}
+.h__kopf--fest {
+    background: var(--glass-2);
+    border-bottom: 1px solid var(--line-soft);
+    backdrop-filter: blur(18px) saturate(1.3);
+}
+.h__kopf img { height: 22px; width: auto; }
+.h__kopf a { display: flex; color: #fff; }
+.h__kopf .ico { width: 22px; height: 22px; }
+.h__kopf__rechts { margin-left: auto; display: flex; gap: .9rem; align-items: center; }
+.h__kopf__wo {
+    /* Der Titel ist die Überschrift der Seite (h1); ohne das Zurücksetzen
+       brächte sie ihren Aussenabstand mit und die Kopfzeile würde höher. */
+    margin: 0; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 1.1rem; font-weight: 760; font-stretch: 118%; letter-spacing: -.02em;
+    color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .5);
+}
+.h__kopf--fest .h__kopf__wo { color: var(--text-strong); text-shadow: none; }
+.h__kopf--fest .h__suchknopf { color: var(--text); }
+.h__suchknopf { display: flex; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.h__suche {
+    position: sticky; top: 3.5rem; z-index: 29;
+    display: flex; gap: .5rem;
+    padding: 0 .95rem .75rem;
+    background: var(--glass-2);
+    backdrop-filter: blur(18px);
+    animation: fy-fallen .25s ease;
+}
+.h__suche[hidden] { display: none; }
+.h__suche input { flex: 1; min-height: 42px; }
+
+.avatar {
+    width: 32px; height: 32px; flex: none;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background:
+        linear-gradient(var(--ink-2), var(--ink-2)) padding-box,
+        conic-gradient(from 200deg, #19f5fd, #8d12f5, #fb2f79, #fbb841, #19f5fd) border-box;
+    color: var(--text-strong);
+    font-size: .78rem; font-weight: 700;
+}
+.avatar--sm { width: 28px; height: 28px; font-size: .7rem; }
+
+/* Das Titelbild oben zieht langsam heran. */
+.held, .dtl__held { position: relative; margin-top: -3.6rem; overflow: hidden; }
+.held img, .dtl__held img {
+    display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover;
+    animation: fy-kamerafahrt 24s ease-in-out infinite alternate;
+}
+.held::after, .dtl__held::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .5) 0%, transparent 30%, rgba(0, 0, 0, .15) 55%, var(--ink) 99%);
+}
+.held__text { position: absolute; left: 0; right: 0; bottom: .7rem; z-index: 2; padding: 0 1rem; animation: fy-auf .6s var(--gleiten) .1s backwards; }
+.held__titel {
+    font-size: 1.85rem; font-weight: 800; font-stretch: 122%; letter-spacing: -.03em; line-height: 1.05;
+    color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, .6);
+}
+.held__chips { display: flex; gap: .45rem; flex-wrap: wrap; margin: .5rem 0 .75rem; }
+.held__chips span { font-size: .8rem; color: rgba(255, 255, 255, .88); }
+.held__chips span + span::before { content: '·'; margin-right: .45rem; opacity: .6; }
+/* Unter dem Bild, auf dem Seitenhintergrund: dort waere Weiss unsichtbar. */
+.held__chips--inhalt span { color: var(--dim); }
+/* Das Kopfbild der Detailseite laeuft in den Seitenhintergrund aus, statt an
+   einer Kante zu enden: mit den Baendern dahinter stand das Ende der flachen
+   Verlaufsfarbe als Linie quer ueber der Seite. */
+.dtl__held {
+    -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+            mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+}
+.held__knoepfe { display: flex; gap: .5rem; }
+.held__knoepfe .btn { flex: 1; min-height: 46px; }
+
+.reihe { margin-top: 1.5rem; }
+.reihe__kopf { display: flex; align-items: baseline; justify-content: space-between; padding: 0 1rem .55rem; }
+.reihe__kopf h2 {
+    display: flex; align-items: center; gap: 9px;
+    margin: 0; font-size: 1.1rem; font-weight: 760; font-stretch: 115%; letter-spacing: -.01em;
+}
+.reihe__kopf h2::before {
+    content: '';
+    width: 11px; height: 10px; flex: none;
+    background:
+        linear-gradient(90deg, #01b0fd, #19f5fd) 0 0 / 11px 4px no-repeat,
+        linear-gradient(90deg, #8d12f5, #fb2f79) 0 6px / 7px 4px no-repeat;
+    transform: skewX(-28deg);
+}
+.reihe__kopf a { font-size: .84rem; color: var(--dim); text-decoration: none; }
+.reihe__band {
+    display: flex; gap: .6rem; overflow-x: auto;
+    padding: 0 1rem .25rem;
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+    /* Ohne das rastet der Browser das erste Poster an der Bildschirmkante ein
+       und schiebt den Innenabstand weg: jede Reihe, die sich scrollen laesst,
+       stand buendig links, eine mit nur einem Poster eingerueckt. */
+    scroll-padding-inline: 1rem;
+}
+.reihe__band::-webkit-scrollbar { display: none; }
+.kachel { flex: none; width: 108px; scroll-snap-align: start; color: inherit; text-decoration: none; animation: fy-auf .45s var(--gleiten) backwards; }
+.kachel__bild {
+    position: relative; aspect-ratio: 2 / 3; overflow: hidden;
+    border-radius: 12px; background: var(--veil-2);
+    border: 1px solid var(--line-soft);
+    transition: transform .25s var(--gleiten);
+}
+.kachel:active .kachel__bild { transform: scale(.96); }
+.kachel__bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kachel__titel {
+    margin-top: .4rem; font-size: .84rem; font-weight: 600; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    /* «Professorentausch» ist breiter als eine Rasterspalte. Ohne Trennung
+       ragte das Wort hinaus und wurde abgeschnitten. */
+    overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto;
+}
+.kachel__sub { font-size: .76rem; color: var(--dim); line-height: 1.25; }
+.kachel--rund { width: 76px; }
+.kachel--rund .kachel__bild { border-radius: 50%; aspect-ratio: 1 / 1; }
+.kachel__art {
+    position: absolute; top: .35rem; left: .35rem; z-index: 2;
+    padding: .1rem .32rem; border-radius: 5px;
+    /* .7rem statt .62rem: knapp zehn Pixel in Grossbuchstaben waren am
+       Telefon die kleinste Schrift der ganzen Anwendung. */
+    font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    color: #07080d;
+}
+.kachel__art--kino  { background: #fbb841; }
+.kachel__art--heim  { background: #8d12f5; color: #fff; }
+.kachel__art--serie { background: #19f5fd; }
+.kachel__art--da    { background: #19f5fd; }
+.kachel__art--laedt { background: #01b0fd; }
+.kachel__art--fehlt { background: #fb2f79; }
+.kachel__art--start { background: #4012f7; color: #fff; }
+.kachel__plus {
+    position: absolute; right: .35rem; bottom: .35rem; z-index: 3;
+    width: 32px; height: 32px; display: grid; place-items: center;
+    border: 0; border-radius: 50%;
+    background: rgba(0, 0, 0, .55); color: #fff;
+    font-size: 1.1rem; line-height: 1; cursor: pointer;
+    backdrop-filter: blur(6px);
+}
+.kachel__plus--fertig { background: linear-gradient(90deg, #19f5fd, #01b0fd); color: #04121a; }
+.kachel--fehlt .kachel__bild,
+.kachel--vorgemerkt .kachel__bild { opacity: .68; }
+/* minmax(0, 1fr), nicht 1fr: «1fr» heisst «mindestens so breit wie das
+   laengste Wort darin». Stand «Professorentausch» in der zweiten und dritten
+   Spalte, wurden beide breiter und die erste schmaler, und zwar fuer alle
+   Reihen, denn eine Spalte ist im ganzen Raster gleich breit. Stand das Wort
+   in allen dreien, wurde die Seite breiter als der Bildschirm. */
+.raster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; padding: 0 1rem; }
+.raster .kachel { width: auto; min-width: 0; }
+.streifen { display: flex; gap: .4rem; overflow-x: auto; padding: .2rem 1rem .85rem; scrollbar-width: none; }
+.streifen::-webkit-scrollbar { display: none; }
+.streifen a, .streifen button {
+    display: flex; align-items: center; flex: none;
+    min-height: 36px; padding: .35rem .85rem;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: var(--veil); color: var(--text);
+    font: inherit; font-size: .86rem; text-decoration: none; cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+}
+.streifen a.an, .streifen button.an { background: linear-gradient(90deg, #19f5fd, #01b0fd); color: #04121a; border-color: transparent; font-weight: 600; }
+.monatkopf { padding: 1.5rem 1rem .3rem; font-size: 1.2rem; font-weight: 800; font-stretch: 118%; letter-spacing: -.02em; }
+.tagkopf { padding: 1rem 1rem .45rem; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.mehrladen { display: flex; align-items: center; justify-content: center; gap: .8rem; padding: 1.2rem 1rem 0; }
+
+.dtl__unten { position: relative; z-index: 2; padding: 0 1rem; }
+/* Nur die Titelzeile ragt ins Bild, und sie ist mindestens so hoch, wie sie
+   hineinragt. Vorher zog der ganze Block um 4,5rem hoch: bei einem einzeiligen
+   Titel landeten die Knoepfe darunter genau auf der Unterkante des Bildes. */
+.dtl__zeile { display: flex; gap: .85rem; align-items: flex-end; margin-top: -4.5rem; min-height: 4.5rem; }
+.dtl__poster { width: 86px; flex: none; border-radius: 10px; box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .85); }
+.dtl__titel {
+    margin: 0;
+    font-size: 1.45rem; font-weight: 800; font-stretch: 118%; letter-spacing: -.02em; line-height: 1.12;
+    /* Lange zusammengesetzte Woerter («Professorentausch») trennen statt
+       ueber den Rand zu laufen und die Seite seitlich verschiebbar zu machen. */
+    overflow-wrap: anywhere; hyphens: auto;
+}
+/* Ohne Kopfbild: nichts ragt nach oben, der Titel steht unter der Kopfzeile. */
+.dtl__unten--ohnebild { padding-top: 1.1rem; }
+.dtl__unten--ohnebild .dtl__zeile { margin-top: 0; min-height: 0; }
+.dtl__ohnequelle { margin: .9rem 0 .2rem; font-size: .86rem; }
+.dtl__meta { display: flex; gap: .5rem; flex-wrap: wrap; align-items: baseline; margin-top: .3rem; }
+.dtl__wert { font-size: .82rem; color: var(--dim); }
+.dtl__wert b { color: var(--warn-text); font-size: .95rem; }
+.dtl__haupt { display: flex; gap: .5rem; margin: .95rem 0 .2rem; }
+.dtl__haupt .btn { flex: 1; min-height: 46px; }
+.dtl__mehr { display: flex; gap: .4rem; overflow-x: auto; padding: .5rem 0 .2rem; scrollbar-width: none; }
+.dtl__mehr::-webkit-scrollbar { display: none; }
+.dtl__mehr a, .dtl__mehr button {
+    display: flex; flex-direction: column; align-items: center; gap: .25rem; flex: none;
+    min-width: 66px; min-height: 56px; padding: .45rem .3rem;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--veil); color: var(--muted);
+    font: inherit; font-size: .7rem; text-decoration: none; cursor: pointer;
+}
+.dtl__mehr .ico { width: 19px; height: 19px; }
+.dtl__text { margin: .95rem 0 0; font-size: .95rem; color: var(--muted); line-height: 1.55; }
+.dtl__text--kurz { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dtl__mehrtext { padding: .4rem 0; border: 0; background: none; color: var(--akzent-text); font: inherit; font-size: .88rem; cursor: pointer; }
+
+/* Darstellerseite am Telefon ---------------------------------------------- */
+
+.kachel__foto { position: relative; }
+.darsteller--handy .darsteller__hinweis { margin: .9rem 1rem 0; font-size: .86rem; }
+.darsteller__kopf { display: flex; gap: 1rem; padding: .7rem 1rem 0; }
+.darsteller__portraet {
+    width: 112px; height: 168px; flex: none; object-fit: cover;
+    border-radius: 12px; border: 1px solid var(--line);
+    box-shadow: 0 18px 36px -18px rgba(0, 0, 0, .8);
+}
+.darsteller__portraet--leer {
+    display: grid; place-items: center;
+    background: var(--veil-2); color: var(--dim); font-size: 2.4rem; font-weight: 700;
+}
+.darsteller__kopftext { min-width: 0; padding-top: .25rem; }
+.darsteller--handy .darsteller__bezeichnung { margin-bottom: .25rem; font-size: .69rem; }
+.darsteller__name {
+    margin: 0;
+    font-size: 1.62rem; font-stretch: 125%; font-weight: 760; letter-spacing: -.03em; line-height: 1.1;
+    color: var(--text-strong);
+    overflow-wrap: anywhere; hyphens: auto;
+}
+.darsteller__daten--handy { flex-direction: column; gap: 0; margin-top: .5rem; font-size: .84rem; line-height: 1.45; }
+.darsteller__chips { display: flex; flex-wrap: wrap; gap: .4rem; padding: .9rem 1rem 0; }
+.darsteller--handy .darsteller__bio { margin: .75rem 1rem 0; font-size: .9rem; -webkit-line-clamp: 3; }
+.darsteller--handy .darsteller__bio--offen { display: block; }
+.darsteller__fuss { display: flex; align-items: center; min-height: 2.4rem; padding: 0 1rem; }
+.darsteller__fuss .dtl__quelle { margin: 0 0 0 auto; }
+.darsteller__streifen { display: flex; overflow-x: auto; padding: 0 1rem .45rem; scrollbar-width: none; }
+.darsteller__streifen::-webkit-scrollbar { display: none; }
+.darsteller__streifen .toggle { flex: none; }
+.darsteller--handy .toggle button { min-height: 36px; padding: 0 .8rem; }
+.darsteller--handy .darsteller__meldung { margin: .4rem 1rem .6rem; font-size: .88rem; }
+.darsteller--handy .darsteller__raster { margin-top: .55rem; row-gap: 1rem; }
+.darsteller__ersatz {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: .5rem;
+    text-align: center; font-size: .72rem; line-height: 1.3; color: var(--dim); overflow-wrap: anywhere;
+}
+.kachel__bild--erwartet .darsteller__ersatz { display: none; }
+.darsteller__typ {
+    position: absolute; z-index: 2; top: .35rem; right: .35rem;
+    padding: 0 .4rem; border-radius: 999px;
+    background: var(--glass-2); border: 1px solid var(--line);
+    font-size: .64rem; color: var(--muted);
+}
+.kachel__art--gesucht   { background: #8d12f5; color: #fff; }
+.kachel__art--angefragt { background: #fbb841; }
+.kachel--angefragt .kachel__bild { opacity: .68; }
+.kachel--gewaehlt .kachel__bild { opacity: 1; box-shadow: 0 0 0 2px var(--cyan); }
+/* Das Plus sitzt auf dem Poster, aber ausserhalb des Verweises: ein Tippen
+   darauf waehlt aus, ein Tippen daneben oeffnet den Titel. */
+.darsteller__kachel .kachel__plus {
+    right: .3rem; bottom: .55rem; width: 40px; height: 40px;
+    border: 1px solid var(--line-strong); background: var(--glass-2); color: var(--text);
+}
+.darsteller__kachel .kachel__plus .ico { width: 16px; height: 16px; stroke-width: 2.1; }
+.darsteller__haken { display: none; }
+.darsteller__kachel .kachel__plus[aria-pressed="true"] {
+    border: 0; background: linear-gradient(135deg, #8d12f5, #fb2f79); color: #fff;
+    box-shadow: 0 6px 16px -6px rgba(141, 18, 245, .9);
+}
+.kachel__plus[aria-pressed="true"] .darsteller__plus { display: none; }
+.kachel__plus[aria-pressed="true"] .darsteller__haken { display: block; }
+
+/* Die Auswahl schwebt ueber der Navigation, solange etwas gewaehlt ist. Die
+   Seite bekommt so lange unten mehr Platz, sonst laege die letzte Reihe
+   Poster darunter. */
+.h__auswahl {
+    position: fixed; z-index: 59; left: 12px; right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column; gap: .45rem;
+    padding: .5rem .5rem .5rem 1rem;
+    border-radius: 18px; border: 1px solid var(--glass-kante);
+    background: var(--glass-2);
+    box-shadow: var(--schatten), var(--glanz);
+    backdrop-filter: blur(20px);
+    animation: fy-auf .3s var(--gleiten) backwards;
+}
+.h__auswahl__zeile { display: flex; align-items: center; gap: .6rem; }
+.h__auswahl__zeile strong { flex: 1; font-weight: 600; color: var(--text-strong); }
+.h__auswahl__weg {
+    width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+    border-radius: 50%; border: 1px solid var(--line-strong); background: var(--veil); color: var(--text);
+    cursor: pointer;
+}
+.h__auswahl .btn--primary { min-height: 44px; padding: 0 1.1rem; border-radius: 999px; }
+.h__auswahl__staffeln { display: flex; align-items: center; gap: .55rem; padding-right: .5rem; font-size: .84rem; color: var(--dim); }
+.h__auswahl__staffeln .field { flex: 1; min-width: 0; }
+body.darsteller--auswahl .darsteller--handy { padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px)); }
+.dtl__datei {
+    display: flex; align-items: center; gap: .65rem;
+    margin: 0 1rem .5rem; padding: .75rem .85rem;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--veil);
+}
+.dtl__datei .mark { flex: none; }
+.dtl__datei div { min-width: 0; }
+.dtl__datei strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; font-weight: 600; }
+.dtl__datei span { font-size: .8rem; color: var(--dim); }
+
+.mehrliste {
+    display: flex; flex-direction: column;
+    margin: 0 1rem;
+    overflow: hidden;
+    border: 1px solid var(--line); border-radius: 16px;
+    background: var(--veil);
+}
+.mehrliste a {
+    display: flex; align-items: center; gap: .85rem;
+    min-height: 52px; padding: .85rem 1rem;
+    border-bottom: 1px solid var(--line-soft);
+    color: var(--text); text-decoration: none; font-size: 1rem;
+    transition: background .2s ease;
+}
+.mehrliste a:last-child { border-bottom: 0; }
+.mehrliste a:active { background: var(--veil-2); }
+/* Abmelden ist ein Knopf in einem Formular und sieht aus wie die Verweise. */
+.mehrliste button {
+    display: flex; align-items: center; gap: .85rem;
+    width: 100%; min-height: 52px; padding: .85rem 1rem;
+    border: 0; background: none;
+    color: var(--text); font: inherit; font-size: 1rem; text-align: left;
+    cursor: pointer;
+    transition: background .2s ease;
+}
+.mehrliste button:active { background: var(--veil-2); }
+.mehrliste .ico { width: 20px; height: 20px; color: var(--dim); }
+
+/* Die Leiste unten schwebt wie die Navigation am Schreibtisch. */
+.tabbar {
+    position: fixed; z-index: 60;
+    left: 10px; right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    padding: 4px;
+    border-radius: 22px;
+    background: var(--glass-2);
+    border: 1px solid var(--glass-kante);
+    box-shadow: var(--schatten), var(--glanz);
+    backdrop-filter: blur(20px) saturate(1.35);
+}
+.tabbar a {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    min-height: 54px; padding: 8px 2px 6px;
+    border-radius: 18px;
+    font-size: .74rem; color: var(--dim); text-decoration: none;
+    transition: color .25s ease, background .25s ease;
+}
+.tabbar a .ico { width: 22px; height: 22px; transition: transform .35s var(--federn); }
+.tabbar a:active .ico { transform: scale(.88); }
+.tabbar a[aria-current="page"] { color: var(--text-strong); background: linear-gradient(180deg, rgba(1, 176, 253, .15), rgba(141, 18, 245, .1)); }
+.tabbar a[aria-current="page"] .ico { stroke: url(#fy-ico); }
+.tabbar a[aria-current="page"]::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    width: 18px;
+    height: 3px;
+    margin-left: -9px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #19f5fd, #8d12f5, #fb2f79);
+    animation: fy-linie .4s var(--gleiten) both;
+}
+
+body.handy .field { font-size: 16px; min-height: 42px; }
+body.handy .blende { padding: 0; place-items: end stretch; }
+body.handy .wahl { max-width: none; max-height: 92vh; border-radius: 22px 22px 0 0; border-bottom: 0; }
+body.handy .wahl__fuss { padding-bottom: calc(.95rem + env(safe-area-inset-bottom, 0px)); }
+body.handy .wahl__fuss .btn { min-height: 44px; }
+body.handy input[type="checkbox"].haken { width: 20px; height: 20px; }
+
+.zeile {
+    margin: 0 1rem .5rem; padding: .75rem .85rem;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--veil);
+    animation: fy-auf .45s var(--gleiten) backwards;
+}
+.zeile__kopf { display: flex; align-items: flex-start; gap: .65rem; }
+.zeile__kopf .mark { flex: none; margin-top: .3rem; }
+.zeile strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; font-weight: 600; }
+.zeile__sub { display: block; font-size: .82rem; color: var(--dim); line-height: 1.4; }
+.zeile__hinweis { display: block; margin-top: .3rem; font-size: .8rem; color: var(--muted); word-break: break-word; }
+.zeile__knoepfe { display: flex; gap: .4rem; margin-top: .6rem; }
+.zeile__knoepfe .btn { min-height: 38px; }
+.balken {
+    height: 6px; margin-top: .6rem;
+    overflow: hidden; border-radius: 3px;
+    background: var(--track);
+    transform: skewX(-24deg);
+    container-type: inline-size;
+}
+.balken i { display: block; height: 100%; border-radius: 3px; background: var(--band); background-size: 100cqw 100%; transition: width .6s var(--gleiten); }
+
+.antrag {
+    display: flex; gap: .85rem;
+    margin: 0 1rem .6rem; padding: .75rem .85rem;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--veil);
+}
+.antrag__bild { position: relative; width: 58px; flex: none; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: var(--veil-2); }
+.antrag__bild img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.antrag__text { flex: 1; min-width: 0; }
+.antrag__text strong { display: block; font-size: .95rem; font-weight: 600; }
+.antrag__knoepfe { display: flex; gap: .4rem; margin-top: .5rem; }
+
+.suchzeile { display: flex; gap: .5rem; padding: 0 1rem .85rem; }
+.suchzeile input { flex: 1; min-height: 44px; }
+.suchzeile .btn { min-height: 44px; }
+
+.treffer {
+    margin: 0 1rem .5rem; padding: .75rem .85rem;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--veil);
+}
+.treffer__titel { font-size: .9rem; font-weight: 600; line-height: 1.35; word-break: break-word; }
+.treffer__merkmale { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .45rem 0; }
+.treffer__merkmale .dim { font-size: .8rem; }
+/* Die Fusszeile darf umbrechen: der Chip «im Bestand» schob den Knopf auf
+   schmalen Telefonen sonst aus dem sichtbaren Bereich. */
+.treffer__fuss {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: .5rem .6rem; flex-wrap: wrap;
+}
+.treffer__fuss .dim {
+    flex: 1 1 6rem; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: .78rem;
+}
+.treffer__fuss .chip,
+.treffer__fuss .btn { flex: 0 0 auto; }
+/* Das Poster links neben Name, Urteil und Merkmalen; die Fusszeile darunter
+   behaelt die ganze Breite. */
+.treffer__kopf { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .1rem; }
+.treffer__poster { width: 54px; height: 81px; flex: none; border-radius: 8px; }
+.treffer__poster:has(img) { box-shadow: 0 10px 20px -12px rgba(0, 0, 0, .6); }
+.treffer__inhalt { flex: 1; min-width: 0; }
+.treffer__warum { margin-top: .2rem; font-size: .8rem; line-height: 1.35; color: var(--dim); }
+.treffer__warum--gut, .treffer__warum--vorhanden { color: var(--ok-text); }
+.treffer__warum--unter, .treffer__warum--aus, .treffer__warum--sprache { color: var(--warn-text); }
+
+.staffelblock { margin: 0 1rem .5rem; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--veil); }
+.staffelblock__kopf {
+    display: flex; align-items: center; gap: .6rem; width: 100%;
+    min-height: 50px; padding: .75rem .85rem;
+    border: 0; background: none; color: inherit;
+    font: inherit; text-align: left; cursor: pointer;
+}
+.staffelblock__pfeil { width: .9rem; flex: none; color: var(--dim); font-size: .78rem; transition: transform .25s var(--gleiten); }
+.staffelblock--offen .staffelblock__pfeil { transform: rotate(90deg); }
+.staffelblock__name { font-size: .98rem; font-weight: 600; }
+.staffelblock__zahl { margin-left: auto; font-size: .8rem; color: var(--dim); white-space: nowrap; }
+.staffelblock__balken { width: 44px; height: 5px; flex: none; overflow: hidden; border-radius: 3px; background: var(--track); transform: skewX(-24deg); }
+.staffelblock__balken i { display: block; height: 100%; background: linear-gradient(90deg, #01b0fd, #19f5fd); }
+.staffelblock__folgen { display: none; padding: 0 0 .4rem; }
+.staffelblock--offen .staffelblock__folgen { display: block; animation: fy-fallen .25s ease; }
+.staffelblock__folgen .dtl__datei { margin: 0 .5rem .35rem; background: var(--ink); }
+
+.profilwahl { margin-top: .95rem; }
+.profilwahl label { display: block; margin-bottom: .35rem; font-size: .88rem; font-weight: 600; color: var(--text); }
+.profilwahl select { width: 100%; min-height: 44px; }
+.profilwahl__hinweis { display: block; margin-top: .35rem; font-size: .82rem; color: var(--ok-text); }
+
+/* Rückfall auf die Schreibtischvorlage ------------------------------------ */
+/* Seiten ohne eigene Handyfassung behalten ihr Markup; die Seitenleiste
+   bleibt darin stehen und wird nur ausgeblendet, unten erscheint die Leiste. */
+body.handy-rueckfall .rail { display: none; }
+body.handy-rueckfall .rail__tip { display: none; }
+body.handy-rueckfall .canvas { margin-left: 0; }
+body.handy-rueckfall .tabbar { display: grid; }
+body.handy-rueckfall .main {
+    max-width: none;
+    padding: .9rem .9rem calc(6.6rem + env(safe-area-inset-bottom, 0px));
+}
+body.handy-rueckfall .topbar {
+    top: 0;
+    margin: 0;
+    padding: 0 .9rem;
+    border-radius: 0;
+    border-width: 0 0 1px;
+    background: var(--glass-2);
+}
+body.handy-rueckfall .search { display: none; }
+body.handy-rueckfall .head h1 { font-size: 1.5rem; }
+body.handy-rueckfall .felder { grid-template-columns: 1fr; }
+body.handy-rueckfall .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.handy-rueckfall .subnav { width: auto; }
+body.handy-rueckfall .list thead { display: none; }
+body.handy-rueckfall .list,
+body.handy-rueckfall .list tbody,
+body.handy-rueckfall .list tr,
+body.handy-rueckfall .list td { display: block; width: 100%; }
+body.handy-rueckfall .list { border: 0; background: none; box-shadow: none; overflow: visible; }
+body.handy-rueckfall .list tr {
+    margin-bottom: .5rem; padding: .6rem .8rem;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--veil);
+}
+body.handy-rueckfall .list td { border: 0; padding: .12rem 0; }
+body.handy-rueckfall .btn { min-height: 40px; }
+
+/* Anmeldung --------------------------------------------------------------- */
+/* Kein Vorspann mehr: das Logo setzt sich auf der Seite selbst zusammen,
+   während das Formular schon benutzbar ist. Erst erscheint das F, dann
+   entfaltet sich der Schriftzug dahinter, und die Bänder schwingen ein. */
+
+.login {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+    align-items: center;
+    gap: 48px;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 48px clamp(24px, 8vw, 120px);
+    overflow: hidden;
+}
+.login__baender { position: absolute; z-index: 0; left: -60px; top: 34vh; width: min(1500px, 106vw); aspect-ratio: 1100 / 600; }
+/* Vorspann beim Start der App (handy/_start.twig). Immer dunkel, wie das
+   Startbild von Android davor. Logo im oberen Viertel, damit Schriftzug und
+   Unterzeile frei ueber dem oberen Band stehen. */
+.start {
+    position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+    background: radial-gradient(120% 70% at 15% 0%, rgba(96, 44, 170, .30), transparent 62%),
+                radial-gradient(90% 60% at 100% 100%, rgba(24, 110, 200, .16), transparent 60%), #07080d;
+    transition: opacity .45s ease;
+}
+.start .baender { --schein: .7; }
+.start--aus { opacity: 0; pointer-events: none; }
+.start__marke { position: absolute; left: 50%; top: 22%; z-index: 1; transform: translate(-50%, -50%); }
+.start .login__logo { width: min(312px, 80vw); }
+.login__baender .baender__schein { filter: blur(34px); }
+
+.login__marke { position: relative; z-index: 1; align-self: start; margin-top: 9vh; }
+.login__logo { position: relative; width: 480px; max-width: 100%; aspect-ratio: 560 / 184; }
+.login__hof {
+    position: absolute; left: -10%; top: -28%; width: 58%; height: 156%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(1, 176, 253, .42), rgba(141, 18, 245, .18) 58%, rgba(0, 0, 0, 0));
+    animation: fy-hof 5s ease-in-out 1.2s infinite;
+}
+.login__f { position: absolute; left: 0; top: 0; width: 37.68%; height: 100%; animation: fy-f-ein 1s var(--gleiten) .1s backwards; }
+.login__f img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.login__glanz { filter: brightness(1.9) saturate(1.25); clip-path: polygon(-30% 0, -18% 0, -26% 100%, -38% 100%); animation: fy-glanz 6.5s ease-in-out 2.4s infinite; }
+.login__wort { position: absolute; inset: 0; animation: fy-schriftzug 1.1s var(--gleiten) .7s backwards; }
+.login__wort img { width: 100%; height: auto; max-width: none; clip-path: polygon(37.68% 0, 100% 0, 100% 100%, 31.43% 100%, 31.43% 25%, 37.68% 25%); }
+.login__brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-stretch: 125%;
+    font-weight: 760;
+    font-size: 2.4rem;
+    letter-spacing: -.03em;
+    color: var(--text-strong);
+    animation: fy-f-ein 1s var(--gleiten) .1s backwards;
+}
+.login__brand .brand__mark { width: 44px; height: 44px; }
+.login__claim {
+    margin: 40px 0 0 4px;
+    font-stretch: 125%;
+    font-weight: 760;
+    font-size: clamp(1.9rem, 3.1vw, 3.15rem);
+    line-height: 1.06;
+    letter-spacing: -.035em;
+    color: var(--text-strong);
+    animation: fy-auf .9s var(--gleiten) 1.15s backwards;
+}
+.login__claim-band {
+    display: inline-block;
+    padding-right: .12em;
+    font-style: italic;
+    background: var(--band-schrift);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: fy-fluss 10s linear 2.2s infinite;
+}
+
+.login__box {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    padding: 36px 34px 32px;
+    border: 1px solid var(--glass-kante);
+    border-radius: 26px;
+    background: var(--ink);
+    background: linear-gradient(180deg, var(--glass-2), var(--glass));
+    box-shadow: var(--schatten-gross), var(--glanz);
+    backdrop-filter: blur(24px) saturate(1.3);
+    animation: fy-karte .9s var(--gleiten) .3s backwards;
+}
+@keyframes fy-karte { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes fy-blatt { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+.login__box--fehler { animation: fy-karte .9s var(--gleiten) .3s backwards, fy-schuetteln .55s cubic-bezier(.36, .07, .19, .97) .6s; }
+.login__titel { margin: 0; font-stretch: 125%; font-weight: 760; font-size: 1.95rem; line-height: 1.1; letter-spacing: -.03em; color: var(--text-strong); }
+.login__sub { margin: 6px 0 0; font-size: .98rem; color: var(--muted); }
+.login__box label {
+    display: block;
+    margin: 20px 0 8px;
+    font-size: .93rem;
+    color: var(--text-strong); font-weight: 600;
+}
+
+.login__hinweis {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: .95rem;
+    line-height: 1.45;
+    animation: fy-fallen .35s ease backwards;
+}
+.login__hinweis .ico { width: 20px; height: 20px; stroke-width: 1.8; }
+.login__hinweis--fehler { background: var(--tint-err); border: 1px solid var(--edge-err); color: var(--err-text); }
+.login__hinweis--warte  { background: var(--tint-warn); border: 1px solid var(--edge-warn); color: var(--warn-text); }
+.login__hinweis--frei   { background: var(--tint-ok); border: 1px solid var(--edge-ok); color: var(--ok-text); }
+/* Der Ring leert sich über die Wartezeit, die der Server mitgibt. */
+.login__ring { width: 28px; height: 28px; flex: none; transform: rotate(-90deg); }
+.login__ring circle { fill: none; stroke-width: 3; }
+.login__ring .spur { stroke: color-mix(in srgb, var(--warn) 25%, transparent); }
+.login__ring .bogen { stroke: var(--warn); stroke-linecap: round; stroke-dasharray: 100; animation: fy-ablauf var(--dauer, 10s) linear forwards; }
+.login__hinweis--frei .login__ring { display: none; }
+.login__haken { display: none; }
+.login__hinweis--frei .login__haken { display: block; }
+/* Die Seite bringt ihre Bänder selbst mit, gross und scharf. */
+body.anmeldung::after { display: none; }
+
+.login__feld {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 50px;
+    padding: 0 6px 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: var(--veil);
+    color: var(--dim);
+    transition: border-color .25s ease, box-shadow .3s ease, background .25s ease, color .25s ease;
+}
+.login__feld::after {
+    content: '';
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--band);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .45s var(--gleiten);
+}
+.login__feld:hover { border-color: color-mix(in srgb, var(--akzent) 30%, var(--line-strong)); }
+.login__feld:focus-within { border-color: var(--ring); background: var(--veil-2); color: var(--akzent); box-shadow: 0 0 0 4px var(--tint-ok), 0 0 30px -6px var(--ring); }
+.login__feld:focus-within::after { transform: scaleX(1); }
+.login__feld--fehler { border-color: var(--edge-err); box-shadow: 0 0 0 4px var(--tint-err); color: var(--err-text); }
+.login__feld > .ico { width: 19px; height: 19px; transition: transform .35s var(--federn); }
+.login__feld:focus-within > .ico { transform: scale(1.1); }
+.login__feld input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 1.07rem;
+}
+.login__auge {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+}
+.login__auge:hover { background: var(--veil-2); color: var(--text-strong); }
+.login__auge .ico { width: 20px; height: 20px; }
+.login__auge-an { display: none; }
+.login__auge[aria-pressed="true"] .login__auge-aus { display: none; }
+.login__auge[aria-pressed="true"] .login__auge-an { display: block; }
+.login__caps { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: .9rem; color: var(--warn-text); animation: fy-fallen .3s ease; }
+.login__caps[hidden] { display: none; }
+.login__caps .ico { width: 16px; height: 16px; stroke-width: 1.8; }
+
+.login__knopf {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 52px;
+    margin-top: 26px;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    background: linear-gradient(90deg, #19f5fd, #01b0fd);
+    color: #04121a;
+    font: inherit;
+    font-size: 1.07rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 14px 34px -14px rgba(1, 176, 253, .85);
+    transition: transform .2s ease, box-shadow .3s ease, filter .3s ease;
+}
+.login__knopf::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+    transform: translateX(-120%) skewX(-18deg);
+    animation: fy-knopflicht 5.5s ease-in-out 2.6s infinite;
+    pointer-events: none;
+}
+.login__knopf:hover { filter: brightness(1.07); box-shadow: 0 18px 40px -12px rgba(1, 176, 253, .95); }
+.login__knopf:active { transform: scale(.985); }
+.login__knopf:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 3px; }
+.login__knopf > .ico { width: 18px; height: 18px; stroke-width: 2; transition: transform .3s var(--federn); }
+.login__knopf:hover > .ico { transform: translateX(4px); }
+.login__knopf .pegel { display: none; height: 13px; }
+.login__knopf.laeuft {
+    color: var(--text-strong);
+    cursor: progress;
+    background:
+        linear-gradient(var(--ink-2), var(--ink-2)) padding-box,
+        linear-gradient(90deg, #01b0fd, #8d12f5, #fb2f79, #fbb841, #01b0fd) border-box;
+    background-size: auto, 200% 100%;
+    box-shadow: 0 0 30px -8px rgba(141, 18, 245, .7);
+    animation: fy-randlauf 1.4s linear infinite;
+}
+.login__knopf.laeuft .pegel { display: inline-flex; }
+.login__knopf.laeuft > .ico, .login__knopf:disabled > .ico, .login__knopf.laeuft::after, .login__knopf:disabled::after { display: none; }
+.login__knopf:disabled:not(.laeuft) { background: var(--veil-2); color: var(--dim); box-shadow: none; cursor: not-allowed; filter: none; }
+
+/* Zwischen den beiden Wegen: links ein cyanfarbener, rechts ein
+   magentafarbener Strich — wie unter «MEDIA SERVER» im Logo. */
+.login__oder {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 22px 0 14px;
+    font-size: .78rem;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    color: var(--dim);
+}
+.login__oder::before, .login__oder::after { content: ''; flex: 1; height: 2px; border-radius: 2px; }
+.login__oder::before {
+    background: linear-gradient(90deg, rgba(25, 245, 253, 0), #19f5fd);
+    box-shadow: 0 0 8px rgba(25, 245, 253, .45);
+    transform-origin: right;
+    animation: fy-linie 1s var(--gleiten) 1.1s backwards;
+}
+.login__oder::after {
+    background: linear-gradient(90deg, #fb2f79, rgba(251, 47, 121, 0));
+    box-shadow: 0 0 8px rgba(251, 47, 121, .45);
+    transform-origin: left;
+    animation: fy-linie 1s var(--gleiten) 1.1s backwards;
+}
+.login__plex {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 48px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: var(--veil);
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 600;
+    transition: border-color .25s ease, background .25s ease, color .25s ease;
+}
+.login__plex:hover { color: var(--text-strong); border-color: var(--edge-warn); background: var(--tint-warn); }
+.login__plex .ico { width: 16px; height: 16px; fill: #fbb841; stroke: none; transition: transform .35s var(--federn); }
+.login__plex:hover .ico { transform: translateX(3px) scale(1.1); }
+
+/* Schmale Fenster ---------------------------------------------------------- */
+
+/* Unter 1100 Pixeln bleibt die Navigation eingeklappt; zum Aufklappen fehlt
+   dort der Platz. */
+@media (max-width: 1100px) {
+    .rail { width: var(--rail-zu); }
+    .rail__klappe { display: none; }
+    .canvas { margin-left: calc(var(--rand) + var(--rail-zu) + 24px); }
+    .rail__wort, .rail__text, .rail__group span, .rail__ueber { opacity: 0; pointer-events: none; }
+    .rail__f { transform: translate(-8px, 9px) scale(.664); }
+    .rail__group::after { opacity: 1; }
+    .rail__link[aria-current="page"] {
+        background: linear-gradient(135deg, rgba(1, 176, 253, .34), rgba(141, 18, 245, .3) 65%, rgba(251, 47, 121, .24));
+        box-shadow: 0 8px 22px -10px rgba(141, 18, 245, .8), inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+    .rail__link[aria-current="page"] .ico { stroke: var(--text-strong); }
+    .rail__count {
+        position: absolute; left: 27px; top: 3px;
+        min-width: 17px; padding: 0 4px;
+        font-size: .7rem; line-height: 17px;
+        background: var(--err); color: #fff;
+        box-shadow: 0 0 0 2px var(--ink-2);
+    }
+    .search input { width: 180px; }
+    .search input:focus { width: 240px; }
+    .hero__baender { display: none; }
+    .detail__art { width: 130px; }
+    /* Im schmalen Fenster zählt der Platz mehr als die Flucht der Spalten:
+       was in einer Zeile leer ist, nimmt dort keinen ein. */
+    .rows--bearbeitung :is(.row__size, .row__when, .row__state, .row__meta):empty { display: none; }
+    /* Spaltenköpfe dürfen umbrechen: «Zuletzt angemeldet» in einer Zeile
+       hielt die Kontenliste breiter als das Fenster. */
+    .list--eng thead th { white-space: normal; }
+}
+
+@media (max-width: 900px) {
+    .login {
+        grid-template-columns: 1fr;
+        align-content: space-between;
+        gap: 26px;
+        padding: calc(56px + env(safe-area-inset-top, 0px)) 0 0;
+    }
+    .login__baender { left: -270px; top: 170px; width: 980px; }
+    .login__marke { margin: 0; padding: 0 24px; text-align: center; }
+    .login__logo { width: 250px; margin: 0 auto; }
+    .login__claim { margin: 24px 0 0; font-size: 1.7rem; }
+    .login__box {
+        padding: 26px 22px calc(30px + env(safe-area-inset-bottom, 0px));
+        border-bottom: 0;
+        border-radius: 28px 28px 0 0;
+        animation: fy-blatt .8s var(--gleiten) .3s backwards;
+    }
+    .login__box--fehler { animation: fy-blatt .8s var(--gleiten) .3s backwards, fy-schuetteln .55s cubic-bezier(.36, .07, .19, .97) .6s; }
+    .login__feld { height: 52px; }
+    .login__feld input { font-size: 16px; }
+    .login__knopf { height: 54px; }
+}
+
+/* Wer im Betriebssystem weniger Bewegung verlangt hat, bekommt keine. Das
+   ist keine Höflichkeit: für manche Menschen ist der Unterschied der
+   zwischen benutzbar und übel. */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,92 @@
+{#
+    Das Grundgerüst der Handyansicht.
+
+    Eigenständig, nicht von base.twig abgeleitet: dort steckt eine Seitenleiste,
+    eine Kopfzeile mit Suchfeld und ein Raster aus zwei Spalten — nichts davon
+    gehört auf ein Telefon. Gemeinsam sind nur Stylesheet, Symbole und die
+    kleinen Helfer für Anfragen (_helfer.twig).
+#}
+<!DOCTYPE html>
+<html lang="de" data-theme="{{ prefs.theme|default('dark') }}">
+<head>
+    <meta charset="utf-8">
+    {# viewport-fit=cover: sonst bleibt unten der Streifen neben der Gestenleiste weiß. #}
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#07080d">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="icon" href="{{ url('/favicon.ico') }}?v={{ app_version }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ url('/assets/icon-180.png') }}?v={{ app_version }}">
+    <link rel="manifest" href="{{ url('/manifest.webmanifest') }}">
+    <link rel="preload" as="font" type="font/woff2" href="{{ url('/assets/fonts/archivo.woff2') }}" crossorigin>
+    <link rel="stylesheet" href="{{ url('/assets/app.css') }}?v={{ app_version }}">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    {% include '_helfer.twig' %}
+</head>
+<body class="handy">
+{% include '_start.twig' %}
+{% include '_icons.twig' %}
+
+
+
+<div class="h">
+    {# Die Kopfzeile klebt und ist ueber einem Titelbild durchsichtig. Auf
+       Seiten ohne Titelbild bekommt sie einen festen Untergrund, sonst
+       scrollte der Inhalt sichtbar unter ihr hindurch. Das Logo ist ganz
+       entfallen: es lag ueber allem, und wohin es fuehrt, weiss ohnehin
+       jeder, der die Leiste unten sieht. #}
+    <header class="h__kopf {{ heldbild is defined and heldbild ? 'h__kopf--ueber' : 'h__kopf--fest' }}">
+        {# Der Titel in der Kopfzeile ist die Überschrift der Seite. Vorher war
+           er ein namenloses Element, und die Seiten hatten entweder gar keine
+           Überschrift oder — «Mehr», «In Bearbeitung» — eine zweite gleich
+           darunter, sodass derselbe Titel zweimal übereinander stand. #}
+        {% if seitentitel|default('') != '' %}
+            <h1 class="h__kopf__wo">{{ seitentitel }}</h1>
+        {% else %}
+            <div class="h__kopf__wo"></div>
+        {% endif %}
+        <div class="h__kopf__rechts">
+            <button type="button" class="h__suchknopf" aria-label="Suchen"
+                    onclick="document.querySelector('.h__suche').hidden = false;
+                             document.querySelector('.h__suche input').focus()">
+                <svg class="ico"><use href="#i-search"/></svg></button>
+            <span class="avatar avatar--sm">{{ user.username|slice(0, 2)|upper }}</span>
+        </div>
+    </header>
+
+    {# Die Suche faehrt bei Bedarf unter der Kopfzeile hervor. Ein festes Feld
+       dort haette ein Drittel der Breite gekostet, und gesucht wird selten. #}
+    <form class="h__suche" method="get" action="{{ url('/bestand') }}" role="search" hidden>
+        <input class="field" type="search" name="q" placeholder="Filme und Serien durchsuchen"
+               aria-label="Filme und Serien durchsuchen"
+               value="{{ search|default('') }}" autocomplete="off">
+        <button type="button" class="btn btn--small"
+                onclick="this.closest('.h__suche').hidden = true">Abbrechen</button>
+    </form>
+
+    {% block inhalt %}{% endblock %}
+</div>
+
+<nav class="tabbar">
+    <a href="{{ url('/') }}" {{ nav == 'dashboard' ? 'aria-current="page"' : '' }}>
+        <svg class="ico"><use href="#i-home"/></svg>Start</a>
+    <a href="{{ url('/bestand') }}" {{ nav == 'library' ? 'aria-current="page"' : '' }}>
+        <svg class="ico"><use href="#i-grid"/></svg>Bibliothek</a>
+    <a href="{{ url('/kalender') }}" {{ nav == 'calendar' ? 'aria-current="page"' : '' }}>
+        <svg class="ico"><use href="#i-calendar"/></svg>Kalender</a>
+    {# Antragsteller sehen «In Bearbeitung» nicht; fuer sie steht hier, was
+       aus ihren Antraegen geworden ist. #}
+    {% if is_manager %}
+        <a href="{{ url('/fehlt') }}" {{ nav == 'wanted' ? 'aria-current="page"' : '' }}>
+            <svg class="ico"><use href="#i-gap"/></svg>Bearbeitung</a>
+    {% else %}
+        <a href="{{ url('/antraege') }}" {{ nav == 'requests' ? 'aria-current="page"' : '' }}>
+            <svg class="ico"><use href="#i-inbox"/></svg>Anträge</a>
+    {% endif %}
+    <a href="{{ url('/mehr') }}" {{ nav == 'mehr' ? 'aria-current="page"' : '' }}>
+        <svg class="ico"><use href="#i-tune"/></svg>Mehr</a>
+</nav>
+
+<script src="{{ url('/assets/js/handy-basis.js') }}?v={{ app_version }}"></script>
+{% block skript %}{% endblock %}
+</body>
+</html>

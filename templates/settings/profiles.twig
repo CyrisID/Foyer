@@ -1,0 +1,107 @@
+{% extends 'base.twig' %}
+{% import 'settings/_form.twig' as f %}
+{% block title %}Profile – {{ app_name }}{% endblock %}
+
+{% block content %}
+{% include 'settings/_kopf.twig' with {zeile: 'von oben nach unten absteigende Güte'} %}
+
+{% if saved %}<div class="note note--ok">Gespeichert.</div>{% endif %}
+{% if fehler %}<div class="note note--err">{{ fehler }}</div>{% endif %}
+
+{% for profil in profile %}
+    {% include 'settings/_profile_form.twig' with {'profil': profil} %}
+{% endfor %}
+
+{# Die haeufigste Erwartung ueberhaupt: «ich will UHD, aber wenn es keins
+   gibt, nimm 1080p». Sie fuehrt regelmaessig zu zwei Profilen, zwischen denen
+   man dann eine Rangfolge sucht — die es nicht braucht. Ein Profil, das beide
+   Bereiche erlaubt und die Wunschqualitaet oben setzt, tut genau das. #}
+<div class="eyebrow">Wunschqualität mit Rückfall</div>
+<div class="tafel">
+    <div class="tafel__kopf">
+        <strong>Ein Profil für zwei Stufen</strong>
+        <span class="chip">kein zweites Profil nötig</span>
+    </div>
+
+    <div class="felder">
+        <div class="feld">
+            <label for="rf-bis">Wunschqualität</label>
+            <select class="field" id="rf-bis">
+                {% for q in qualitaeten %}
+                    <option value="{{ q.quality_id }}">{{ q.title }}</option>
+                {% endfor %}
+            </select>
+            <span class="feld__hinweis">ist sie erreicht, wird nicht weiter gesucht</span>
+        </div>
+        <div class="feld">
+            <label for="rf-ab">Niedrigste, die du noch nimmst</label>
+            <select class="field" id="rf-ab">
+                {% for q in qualitaeten %}
+                    <option value="{{ q.quality_id }}">{{ q.title }}</option>
+                {% endfor %}
+            </select>
+            <span class="feld__hinweis">alles dazwischen wird erlaubt</span>
+        </div>
+    </div>
+
+    <div class="feld__hinweis" style="margin-top:.9rem">
+        Foyer holt, was da ist, merkt sich «noch nicht die Wunschqualität» und wertet
+        später auf, sobald das Bessere erscheint. Zwei Profile und eine Rangfolge
+        zwischen ihnen braucht es dafür nicht.
+    </div>
+
+    <div class="tafel__fuss">
+        <button class="btn btn--primary" type="button" id="rf-knopf"
+                onclick="rueckfallProfil(this)">Profil anlegen</button>
+        {# Was entsteht, steht daneben, bevor es entsteht — sonst muss man das
+           Profil anlegen, um zu sehen, ob man das Richtige gewaehlt hat. #}
+        <span class="feld__hinweis" id="rf-vorschau"></span>
+    </div>
+</div>
+
+{# Der Mechanismus dahinter gibt es seit dem Grundschema; einstellen liess er
+   sich nie, weil die Tabelle leer war. #}
+<div class="eyebrow">Warten vor dem Zugriff</div>
+<form class="tafel" method="post" action="{{ url('/einstellungen/verzoegerung') }}">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+
+    <div class="tafel__kopf">
+        <strong>Erst schauen, dann greifen</strong>
+        <span class="chip">gilt für alle Profile</span>
+    </div>
+
+    <div class="felder">
+        <div class="feld">
+            <label for="verzoegerung">Wartezeit in Minuten</label>
+            <input class="field" id="verzoegerung" name="usenet_delay" type="number"
+                   min="0" max="1440" value="{{ verzoegerung.usenet_delay|default(0) }}">
+            <span class="feld__hinweis">0 heisst: sofort zugreifen</span>
+        </div>
+        <div class="feld">
+            <label for="bypass">Ausnahme</label>
+            <label class="uebergabe" style="margin-top:.4rem">
+                <input type="checkbox" id="bypass" name="bypass" value="1"
+                       {{ verzoegerung.bypass_if_highest_quality|default(1) ? 'checked' }}>
+                <span>Wunschqualität wartet nicht</span>
+            </label>
+        </div>
+    </div>
+
+    <div class="feld__hinweis" style="margin-top:.9rem">
+        Nach dem ersten brauchbaren Treffer wird die Zeit abgewartet, ob noch eine bessere
+        Fassung erscheint — im Usenet taucht dieselbe Sache oft innerhalb einer Stunde
+        mehrfach auf. Zurückgehaltenes steht unter System bei
+        <span class="release">ReleasePending</span> und wird von selbst freigegeben.
+        Die Wunschqualität nimmt die Ausnahme, weil danach nichts Besseres mehr kommen kann.
+    </div>
+
+    <div class="tafel__fuss"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+
+<div class="eyebrow">Neues Profil</div>
+{% include 'settings/_profile_form.twig' with {'profil': null} %}
+
+<script src="{{ url('/assets/js/einstellungen-profile.js') }}?v={{ app_version }}"
+        data-url-einstellungen-profile-rueckfall="{{ url('/einstellungen/profile/rueckfall') }}"
+        data-url-einstellungen-profile="{{ url('/einstellungen/profile/') }}"></script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{# Bausteine, die in mehreren Einstellungsbereichen vorkommen. #}
+
+{# «zusatz» macht die Kennung eindeutig, wo dasselbe Formular mehrfach auf
+   einer Seite steht (je Indexer, je Client, je Profil eines). Ohne ihn trugen
+   dort alle Namensfelder dieselbe Kennung, und ein Klick auf die Beschriftung
+   im dritten Formular setzte die Schreibmarke ins erste. #}
+{% macro feld(name, beschriftung, wert, hinweis, art, platzhalter, zusatz) %}
+    {% set kennung = 'f-' ~ name ~ (zusatz|default('') is same as('') ? '' : '-' ~ zusatz) %}
+    <div class="feld">
+        <label for="{{ kennung }}">{{ beschriftung }}</label>
+        <input class="field" id="{{ kennung }}" name="{{ name }}"
+               type="{{ art|default('text') }}" value="{{ wert }}"
+               placeholder="{{ platzhalter|default('') }}"
+               {% if art == 'password' %}autocomplete="new-password"{% endif %}>
+        {% if hinweis %}<span class="feld__hinweis">{{ hinweis }}</span>{% endif %}
+    </div>
+{% endmacro %}
+
+{% macro schalter(name, beschriftung, an, hinweis) %}
+    <label class="switch">
+        <input type="checkbox" name="{{ name }}" value="1" {{ an ? 'checked' }}>
+        <span class="switch__track" aria-hidden="true"><span class="switch__knob"></span></span>
+        <span>
+            <strong>{{ beschriftung }}</strong>
+            {% if hinweis %}<span class="dim">{{ hinweis }}</span>{% endif %}
+        </span>
+    </label>
+{% endmacro %}
+
+{# Die Auswahl bekannter Indexer, in den Einstellungen und im Assistenten.
+   Stand bis 0.8.29 an beiden Stellen einzeln. #}
+{% macro bekannte(liste, beiWechsel) %}
+<div class="feld">
+    <label for="bekannt">Indexer</label>
+    <select class="field" id="bekannt" onchange="{{ beiWechsel }}">
+        <option value="">von Hand eintragen</option>
+        {% for schluessel, angabe in liste %}
+            <option value="{{ schluessel }}"
+                    data-name="{{ angabe.name }}"
+                    data-url="{{ angabe.url }}"
+                    data-hinweis="{{ angabe.hinweis }}">{{ angabe.name }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}
